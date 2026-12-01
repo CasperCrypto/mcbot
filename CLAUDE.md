@@ -372,10 +372,13 @@ Change them additively; a breaking change bumps the version.
   paint; every window follows at once) and the **Size** (100–145%, **120% by default**: the owner
   found 100% too small; ⌘+ / ⌘−): the app window's own zoom (Tauri `setZoom`,
   `core:webview:allow-set-webview-zoom`; never a CSS zoom, which breaks React Flow), so the native
-  browser page is placed in zoomed units (`uiZoom`). **Nothing that sits in the page has an outline**
-  (owner's decision, v3: outlined boxes read as a generic dashboard): cards, groups, fields, buttons
-  and chips are set apart by a step in fill (`--surface-1/2/3`) and a soft lift (`--lift`);
-  hairlines only divide rows inside a group (`--divide`). Tight radii (controls 7–8, cards 10–12,
+  browser page is placed in zoomed units (`uiZoom`). **Liquid glass** (owner's decision, v4, the
+  website's look as Raycast's menus draw it; `styles/liquid.css`, loaded last, tokens under "Liquid glass"):
+  the window is black with a quiet light of the person's accent behind it (`--ambient`, the one gradient
+  allowed); the page, cards, groups, fields, buttons and chips are see-through glass over it
+  (`--glass-*`) edged by a specular rim, brighter on top (`--glass-rim*`), never a flat outline; roomier
+  controls (32px buttons, 10px radius, 14–16px cards); the main button is liquid metal (`--metal-*`).
+  Hairlines only divide rows inside a group (`--divide`). Tight radii (controls 7–8, cards 10–12,
   sheets 14). State colours are muted (`--ok-rgb`, `--warn-rgb`, `--fail-rgb`), shown as a small dot or
   glyph, never a tinted block: chips are neutral with a dot, counts are the accent, progress is
   neutral. The main action is a light button (`.btn.primary`, the send button), not a saturated
@@ -393,7 +396,7 @@ Change them additively; a breaking change bumps the version.
   the island, colour tiles, swatches, note paper. `src/app/styles/pro.css` (loaded last) is the
   finish of every shared element (buttons, fields, chips, cards, tiles, nodes, dock, composer,
   Home). Colour means identity (agents, node kinds) or state (running, ok, failed), flat: the accent is
-  the person's (system blue by default); no gradients, glows or gradient text (the website follows
+  the person's (system blue by default); no gradients, glows or gradient text beyond the window's `--ambient` light (the website follows
   the same rule).
 - **Glass and springs** (`src/app/styles/glass.css`, before `pro.css`): whatever floats over content
   (sheets, menus, tooltips, the dock, board blocks, the inspector, the chat header and composer)
@@ -419,7 +422,8 @@ Change them additively; a breaking change bumps the version.
   the last value while they animate out. Loading shows flat breathing placeholders
   (`SkeletonCards`, `.skeleton`), never "Loading…".
 - **Less text.** No explanatory paragraphs in the UI. Labels are short; detail
-  lives in tooltips (`data-tip`). Empty states are one line plus one action.
+  lives in tooltips (`data-tip`). Empty states are one line plus one action (`Empty` in `ui.tsx` turns
+  any longer words into the title's tooltip); a Settings card's `sub` is its title's tooltip.
 - **Home** (`views/HomeView.tsx`) has one job: a greeting and the ask field, the team as a row of faces
   (a dot when one works, asks or is stuck), then only sections with something in them (Needs you, At
   work, Recent), and Up next beside the pinned notes. No counters that repeat a section, no spend card
@@ -727,7 +731,8 @@ MCBOT_E2E=1 npm test   also run the real end-to-end test on McBot's own Hermes
   the crew at the end use `site/foods.js`. Clean and flat like a Mac page: system font, black and
   gray surfaces, white buttons; near-black cards with hairline borders, a floating nav, big tight
   type (Raycast-class finish, never its look or trade dress). Owner's rule: no gradients, glows,
-  dotted grids or status dots, no gray boxes behind brand logos, and no scroll-jacking. The copy
+  dotted grids or status dots (one exception, owner's decision v4: the hero's horizon light, `.horizon`, behind the
+  hero window, which is liquid glass like the app and wide, up to 1320px), no gray boxes behind brand logos, and no scroll-jacking. The copy
   sells three reasons in plain words (no filler, no placeholder company names): yours (on your
   computer, private, never locked in), any model ("Switch models, not apps") and the harness you
   can see and change by drawing; then what a working team needs, a comparison, three steps, a FAQ

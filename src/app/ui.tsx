@@ -112,11 +112,12 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 export const Kbd = ({ children }: { children: ReactNode }) => <span className="kbd">{children}</span>;
 
+// One line and one action: any longer word on it is the title's tooltip, never a paragraph.
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  const tip = typeof children === "string" ? children.trim() : undefined;
   return (
     <div className="empty page-enter">
-      <h3>{title}</h3>
-      {children && <p>{children}</p>}
+      <h3 data-tip={tip || undefined} data-tip-side="top">{title}</h3>
       {action}
     </div>
   );

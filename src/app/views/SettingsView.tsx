@@ -45,11 +45,12 @@ function useSecrets() {
   return [names, setNames] as const;
 }
 
-function Card({ title, sub, action, children, testId }: { title: string; sub?: ReactNode; action?: ReactNode; children: ReactNode; testId?: string }) {
+// A card says what it is in its title; what it is for lives in the title's tooltip (less text).
+function Card({ title, sub, action, children, testId }: { title: string; sub?: string; action?: ReactNode; children: ReactNode; testId?: string }) {
   return (
     <section className="card settings-card" data-testid={testId}>
       <div className="settings-card-head">
-        <div className="grow"><h2>{title}</h2>{sub && <small className="faint">{sub}</small>}</div>
+        <div className="grow"><h2 data-tip={sub} data-tip-side="bottom">{title}</h2></div>
         {action}
       </div>
       {children}

@@ -37,6 +37,9 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.36, 0.5, 1);
   --wrap: 1140px;
+  /* the hero's horizon light (indigo, between the app's blue and violet accents) */
+  --glow: 112 104 255;
+  --glow-hi: 196 190 255;
 }
 
 * { box-sizing: border-box; }
@@ -132,8 +135,42 @@ button { font: inherit; }
 .win-search { display: inline-flex; align-items: center; gap: 7px; min-width: 176px; height: 26px; padding: 0 5px 0 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); color: var(--app-text-3); font-size: 12px; }
 .win-search kbd { margin-left: auto; padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); font: 500 10.5px/1.2 var(--font); }
 
-.hero-win { width: min(1100px, 100%); margin-top: 64px; }
+.hero-win { width: min(1320px, calc(100vw - 32px)); margin-top: 76px; }
 .win-body { display: grid; grid-template-columns: 52px 238px minmax(0, 1fr); height: 548px; }
+.hero-win .win-body { grid-template-columns: 64px 288px minmax(0, 1fr); height: 680px; }
+
+/* The hero is liquid glass, as the app is: a horizon of light rises behind the window, and the window
+   is see-through glass over it, edged by a specular rim (brighter on top), like a macOS menu. */
+.hero { position: relative; overflow-x: clip; }
+.hero > :not(.horizon) { position: relative; z-index: 1; }
+.horizon { position: absolute; z-index: 0; left: 50%; top: calc(100% - 790px); width: max(2600px, 190vw); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(var(--glow) / 0.16), rgb(var(--glow) / 0.05) 55%, transparent);
+  box-shadow: inset 0 1.5px 0 rgb(var(--glow-hi) / 0.55), inset 0 26px 60px -22px rgb(var(--glow) / 0.5), 0 -50px 160px -10px rgb(var(--glow) / 0.5);
+  -webkit-mask-image: linear-gradient(#000 0, #000 34%, transparent 60%); mask-image: linear-gradient(#000 0, #000 34%, transparent 60%);
+}
+.hero-win {
+  border-radius: 20px; background: rgba(18, 18, 26, 0.52); backdrop-filter: blur(44px) saturate(170%); -webkit-backdrop-filter: blur(44px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 60px 140px -40px rgba(0, 0, 0, 0.95), 0 0 120px -30px rgb(var(--glow) / 0.35);
+}
+.hero-win .win-bar { height: 50px; padding: 0 18px; }
+.hero-win .w-rail { gap: 8px; padding-top: 10px; }
+.hero-win .w-rail i { width: 40px; height: 40px; border-radius: 12px; }
+.hero-win .w-rail i.on, .hero-win .w-row.on { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.hero-win .w-list { gap: 4px; padding: 8px 14px; }
+.hero-win .w-row { padding: 10px; border-radius: 12px; }
+.hero-win .w-search, .hero-win .win-search { border-radius: 10px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.hero-win .w-search { height: 34px; }
+.hero-win .w-chat { margin: 0 12px 12px 0; border-radius: 16px; background: rgba(255, 255, 255, 0.035); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.hero-win .w-chat-head { height: 56px; padding: 0 22px; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.05); }
+.hero-win .w-model { border-radius: 7px; background: rgba(255, 255, 255, 0.07); }
+.hero-win .w-thread { gap: 18px; padding: 24px 40px; }
+.hero-win .m-me { padding: 9px 15px; border-radius: 16px; background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.hero-win .m-ask { padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+.hero-win .m-ask code { background: rgba(0, 0, 0, 0.3); }
+.hero-win .w-compose { height: 52px; margin: 0 32px 22px; padding: 0 9px 0 18px; border-radius: 18px; background: rgba(40, 40, 52, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.7); }
+.hero-win .w-send { width: 34px; height: 34px; border-radius: 10px; }
+.hero-win .w-send.on { background: #f5f5f7; color: #0b0b0c; box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.16); }
+.hero-win .m-ask .b.a { background: #f5f5f7; color: #0b0b0c; }
 .w-rail { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 12px; }
 .w-rail i { display: grid; place-items: center; width: 36px; height: 34px; border-radius: 8px; color: var(--app-text-3); }
 .w-rail svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -554,7 +591,11 @@ h1, h2, h3, .lede, .hero-lede { text-wrap: balance; }
 }
 @media (max-width: 860px) {
   .win-title, .win-search { display: none; }
-  .win-body { grid-template-columns: minmax(0, 1fr); height: 520px; }
+  .win-body, .hero-win .win-body { grid-template-columns: minmax(0, 1fr); height: 520px; }
+  .hero-win .w-chat { margin: 0 8px 8px; }
+  .hero-win .w-thread { padding: 16px; }
+  .hero-win .w-compose { margin: 0 12px 12px; }
+  .horizon { top: calc(100% - 610px); }
   .w-rail, .w-list { display: none; }
   .w-chat { margin: 0 8px 8px; }
   .win-search { display: none; }
