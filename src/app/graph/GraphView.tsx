@@ -97,7 +97,10 @@ function HarnessSidebar() {
                 </LogoTile>}
               <span className="grow">
                 <span className="title ellipsis" style={{ display: "block" }}>{n.kind === "agent" ? n.data.displayName || n.data.name : ("label" in n.data && n.data.label) || n.data.name}</span>
-                <span className={`sub ellipsis${n.kind === "model" ? "" : " mono"}`} style={{ display: "block", fontSize: 12 }}>{n.kind === "model" ? modelName((n.data as ModelData).model) || "—" : n.kind === "media" ? makerService(n.data) || "—" : n.kind === "channel" ? `${n.data.allowedUsers.length} allowed` : n.data.name}</span>
+                {/* An agent's or tool's id repeats its name: only what adds something gets a second line. */}
+                {(n.kind === "model" || n.kind === "media" || n.kind === "channel") && (
+                  <span className="sub ellipsis" style={{ display: "block", fontSize: 12 }}>{n.kind === "model" ? modelName((n.data as ModelData).model) || "—" : n.kind === "media" ? makerService(n.data) || "—" : `${n.data.allowedUsers.length} allowed`}</span>
+                )}
               </span>
             </button>
           ))}

@@ -22,7 +22,12 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "theme": "Dark",
-        "backgroundColor": "#0c0c0d",
+        "transparent": true,
+        "backgroundColor": "#00000000",
+        "windowEffects": {
+          "effects": ["liquidGlassRegular", "hudWindow"],
+          "state": "active"
+        },
         "trafficLightPosition": {
           "x": 18,
           "y": 23

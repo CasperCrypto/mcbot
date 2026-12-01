@@ -392,7 +392,6 @@ export function HomeView() {
       <div className="scroll-page home" data-testid="home">
         <div className="home-inner hm">
           <header className="hm-hello" data-testid="home-hello">
-            <span className="dash-date">{new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</span>
             <div className="hm-hello-row">
               <h1>{hello}</h1>
               <span className="grow" />

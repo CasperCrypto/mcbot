@@ -355,11 +355,21 @@ fn new_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         // Tauri's own handler would take them first and the page would never see them.
         .disable_drag_drop_handler();
     let builder = builder.theme(Some(tauri::Theme::Dark)).background_color(tauri::window::Color(12, 12, 13, 255));
+    // On macOS the window itself is glass, as the main window (tauri.conf.json): see-through, the desktop
+    // blurred behind it (Liquid Glass on macOS 26, the HUD material before), and the page paints only a tint.
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(18.0, 23.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 23.0))
+        .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .effects(
+            tauri::window::EffectsBuilder::new()
+                .effects([tauri::window::Effect::LiquidGlassRegular, tauri::window::Effect::HudWindow])
+                .state(tauri::window::EffectState::Active)
+                .build(),
+        );
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false);
     builder.build()?;

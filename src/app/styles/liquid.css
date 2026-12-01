@@ -1,92 +1,114 @@
 /*
- * Depth (loaded last; owner's decision, v5). Authentic macOS depth and hierarchy, not a UI where
- * everything is see-through (tokens: styles/tokens.css "Depth"):
- *   primary   — the workspace and reading panes: clean, dark, solid, for reading;
- *   secondary — the window chrome (title bar, rail, sidebar) and the inspectors: subtly translucent;
- *   floating  — popovers, menus, dialogs, ⌘K, the dock: smoked frosted glass, a crisp 1px specular
- *               edge, 1px hairlines inside.
- * Blur lives only on top-level shells, side panels and floating layers: never inside scrolling
- * lists, cards or board blocks. What is active is lit by a restrained violet (the accent): a tint
- * and an inner rim, never an outer glow. Compact and dense, as a desktop tool is. Only transform
- * and opacity animate.
+ * Glass windows (loaded last; owner's decision, v6: "like Raycast's menu: just the windows have
+ * the glass"). Tokens: styles/tokens.css "Glass windows".
+ *   The window is the glass. On macOS it is real: the desktop shows through, blurred
+ *   (html[data-glass="native"], set in main.tsx), and the page paints only a tint. Everywhere
+ *   else the page paints its own soft wallpaper under the same tint.
+ *   Inside, content sits flat on the glass: the workspace is a slightly darker well, cards and
+ *   fields a whisper of fill, hairlines divide. No glass on buttons or cards.
+ *   What floats (menus, popovers, dialogs, ⌘K, the inspector, the dock) is its own glass window:
+ *   lighter, blurred, a crisp 1px specular edge, hairlines inside.
+ * Blur only on windows and top-level bars, never inside scrolling lists, cards or board blocks.
+ * What is active is a restrained violet tint and inner rim. Only transform and opacity animate.
  */
 
-/* ---------- The window: the chrome is the secondary material over the faintest light ---------- */
-.app { background: linear-gradient(var(--surface-secondary), var(--surface-secondary)), var(--ambient), var(--surface-window); }
+/* ---------- The window ---------- */
+.app { background: linear-gradient(var(--window-tint-flat), var(--window-tint-flat)), var(--wallpaper); background-attachment: fixed; }
+html[data-glass="native"], html[data-glass="native"] body, html[data-glass="native"] #root { background: transparent; }
+html[data-glass="native"] .app { background: var(--window-tint); }
+/* On the window's real glass a web blur may find nothing to blur, so what floats is denser there: readable either way. */
+html[data-glass="native"] { --pop: var(--pop-native); --mat-thin: var(--pop-native); --mat-regular: var(--pop-native); --mat-thick: var(--pop-native); }
 
-/* ---------- Primary: the workspace, solid ---------- */
-.main, .main.flush-left {
-  border: 0; border-radius: var(--r-pane); background: var(--surface-primary);
-  box-shadow: var(--edge-soft), var(--drop-pane);
-}
+/* ---------- The workspace: a darker well in the glass, no box of its own ---------- */
+.main, .main.flush-left { border: 0; border-radius: var(--r-pane); background: var(--pane); box-shadow: var(--pane-edge); }
 .main { margin: 0 8px 8px 0; }
 .main.flush-left { margin-left: 8px; }
-.canvas, .files-layer { background: var(--surface-primary); }
-.code-terminal, .browser-page { background: var(--surface-reading); }
-/* The chat's header and composer sit in the reading pane: solid, no blur over the scrolling thread. */
+.canvas, .files-layer, .code-terminal, .browser-page { background: transparent; }
+.react-flow__handle { background: var(--block); }
+/* The chat: the thread scrolls between its header and its composer and fades out at both edges, so no
+   text ever passes under a bar and nothing here needs a blur (it works on the window's real glass too). */
 .thread-head {
-  background: var(--surface-primary); -webkit-backdrop-filter: none; backdrop-filter: none;
+  height: 52px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
   border-bottom: 0; box-shadow: inset 0 -1px 0 var(--hairline-color);
 }
-.composer, .composer:focus-within, .dash-ask, .queue, .knowledge-ask, .memory-ask {
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: var(--surface-raised); box-shadow: var(--edge-specular), var(--drop-pane);
+.thread-scroll {
+  top: 52px; padding-top: 30px; padding-bottom: 150px; scroll-padding-bottom: 150px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 140px), transparent calc(100% - 92px));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 140px), transparent calc(100% - 92px));
 }
-.composer, .composer:focus-within, .dash-ask { border-radius: 14px; }
-.composer:focus-within, .dash-ask:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5), inset 0 1px 0 rgb(var(--tint-rgb) / 0.1), var(--drop-pane); }
-.react-flow__handle { background: var(--surface-primary); }
+.composer, .composer:focus-within {
+  border-radius: 14px; background: var(--fill-2); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: var(--edge-specular), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+}
+.composer:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgb(var(--tint-rgb) / 0.14), 0 12px 30px -14px rgb(0 0 0 / 0.6); }
+/* Ask bars that sit in a scrolling page never blur: a whisper of fill. */
+.dash-ask, .queue, .knowledge-ask, .memory-ask {
+  -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 14px;
+  background: var(--fill-2); box-shadow: var(--edge-soft);
+}
+.knowledge-ask, .memory-ask, .queue { background: var(--pop-fallback); box-shadow: var(--edge-specular), var(--drop-float); }
+.dash-ask:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgb(var(--tint-rgb) / 0.1); }
 
-/* ---------- Secondary: rail and sidebar on the chrome; inspectors over the board ---------- */
-.sidebar { background: transparent; }
+/* ---------- Chrome: title bar, rail and sidebar sit right on the window's glass ---------- */
+.sidebar, .titlebar, .rail { background: transparent; }
+
+/* ---------- Floating windows: lighter glass, a crisp specular edge, hairlines inside ---------- */
+.palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
 .inspector, .inspector.glass, .side-panel, .side-panel.glass, .live-files.glass, .team-panel, .sheet.glass {
-  background: var(--surface-secondary); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  border: 0; box-shadow: var(--edge-specular), var(--drop-float);
+  border: 0; background: var(--pop); -webkit-backdrop-filter: var(--pop-blur); backdrop-filter: var(--pop-blur);
+  box-shadow: var(--edge-specular), var(--drop-float);
 }
-
-/* ---------- Floating: smoked frosted glass, a crisp specular edge ---------- */
-.palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass {
-  background: var(--glass-float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  border: 0; box-shadow: var(--edge-specular), var(--drop-float);
-}
-.palette, .hermes-sheet { border-radius: var(--r-float); }
-.menu, .rail-menu, .palette-actions { border-radius: 12px; }
-.dock { border-radius: 22px; }
-.react-flow__controls, .seg-float { border-radius: 10px; }
-.palette-scrim { background: rgb(0 0 0 / 0.5); -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* Whisper-thin hairlines inside menus and popovers. */
-.menu-sep, .pick-sep { height: 1px; margin: 4px 8px; background: var(--hairline-color); box-shadow: none; }
+.palette, .hermes-sheet, .inspector, .side-panel, .team-panel, .live-files.glass, .sheet.glass { border-radius: var(--r-pop); }
+/* Lighter glass, lighter secondary text: AA (4.5:1) even when a mid-tone shows through. */
+.palette, .menu, .rail-menu, .palette-actions, .inspector, .side-panel, .team-panel, .live-files, .sheet.glass, .drawing-sheet { --text-2: #c4c4cc; --text-3: #b0b0ba; }
+.menu, .rail-menu, .palette-actions { border-radius: 14px; }
+.dock { border-radius: 24px; }
+.react-flow__controls, .seg-float { border-radius: 12px; }
+.palette-scrim { background: rgb(0 0 0 / 0.35); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.menu-sep, .pick-sep { height: 1px; margin: 5px 10px; background: var(--hairline-color); box-shadow: none; }
 .palette-input, .palette .sheet-head, .hermes-sheet header { border-bottom: 1px solid var(--hairline-color); box-shadow: none; }
-.palette-foot { border-top: 1px solid var(--hairline-color); box-shadow: none; }
+.palette-foot { border-top: 1px solid var(--hairline-color); box-shadow: none; background: transparent; }
+/* In a floating window, groups are flat: a hairline between rows, no box. */
+.inspector .card, .side-panel .card, .palette .card { background: var(--fill-1); box-shadow: none; }
 /* Things that may sit in a scrolling list never blur: tooltips, a dock label, an image's Save. */
 [data-tip]:hover::after, .dock-item .label, .made-save {
   -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: var(--glass-fallback); box-shadow: var(--edge-specular), 0 6px 18px -6px rgb(0 0 0 / 0.6);
+  background: var(--pop-fallback); box-shadow: var(--edge-specular), 0 8px 22px -8px rgb(0 0 0 / 0.6);
 }
-/* Where blur is missing, floating and secondary surfaces turn solid, so text stays readable. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
-  .inspector, .side-panel, .live-files, .team-panel, .sheet.glass { background: var(--glass-fallback); }
+  .inspector, .side-panel, .live-files, .team-panel, .sheet.glass { background: var(--pop-fallback); }
 }
 
-/* ---------- Cards in the workspace: solid, a step up, a soft specular edge ---------- */
+/* ---------- Content on the glass: a whisper of fill, a soft edge, no glass ---------- */
 .card, .settings-card, .lane, .catalog-card, .team-card, .doc-drop, .suggest-card, .start-card, .learn-agent, .widget, .kpi {
-  border: 0; border-radius: var(--r-card); background: var(--surface-raised); box-shadow: var(--edge-soft);
+  border: 0; border-radius: var(--r-card); background: var(--fill-1); box-shadow: var(--edge-soft);
 }
-.task-card { border: 0; border-radius: 8px; background: var(--surface-raised-2); box-shadow: var(--edge-soft); }
-.catalog-card:hover, .team-card:hover, .task-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--surface-raised-2); box-shadow: var(--edge-specular); transform: none; }
-.task-card:hover { background: var(--surface-raised-3); }
+.task-card { border: 0; border-radius: 8px; background: var(--fill-2); box-shadow: var(--edge-soft); }
+.catalog-card:hover, .team-card:hover, .task-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--fill-3); box-shadow: var(--edge-specular); transform: none; }
+.lane { background: rgb(var(--tint-rgb) / 0.025); }
+.lane-head { padding: 12px 14px 8px; }
 .settings-card { padding: 18px 20px 20px; }
 .settings-card-head h2 { font-size: 15px; letter-spacing: -0.012em; }
-.lane { background: var(--surface-reading); }
-.lane-head { padding: 12px 14px 8px; }
+.msg.user .bubble { background: var(--fill-3); box-shadow: var(--edge-soft); border: 0; }
+.roster-chip { background: var(--fill-1); box-shadow: var(--edge-soft); }
+.roster-chip:hover { background: var(--fill-2); }
+.start-progress { background: rgb(var(--tint-rgb) / 0.1); }
+.start-progress i { background: var(--ok); }
+.hm-count, .doctor-count.fail, .doctor-count.warn { color: var(--on-accent); }
+/* Board blocks are content: near-solid tiles on the canvas (no blur), a crisp edge. */
+.node { -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; background: var(--block); box-shadow: var(--edge-specular), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
+.react-flow__node:hover .node { box-shadow: inset 0 0 0 1px rgb(var(--tint-rgb) / 0.18), inset 0 1px 0 rgb(var(--tint-rgb) / 0.16), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
+.react-flow__node.selected .node { box-shadow: inset 0 0 0 1.5px rgb(var(--accent-rgb) / 0.85), inset 0 1px 0 rgb(var(--tint-rgb) / 0.12), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
+.node.running { box-shadow: inset 0 0 0 1.5px var(--run), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
 
 /* ---------- Controls ---------- */
 .btn {
   height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-control); font-weight: 550; letter-spacing: -0.006em;
-  background: rgb(var(--tint-rgb) / 0.075); box-shadow: var(--edge-soft); color: var(--text);
+  background: var(--fill-2); box-shadow: var(--edge-soft); color: var(--text);
   transition: transform var(--t) var(--spring-snappy), opacity var(--t-fast);
 }
-.btn:hover { background: rgb(var(--tint-rgb) / 0.11); box-shadow: var(--edge-specular); }
+.btn:hover { background: var(--fill-3); box-shadow: var(--edge-specular); }
 .btn:active { transform: scale(0.97); background: rgb(var(--tint-rgb) / 0.14); }
 .btn.sm { height: 26px; padding: 0 10px; border-radius: 7px; }
 .btn.lg { height: 34px; padding: 0 16px; border-radius: 9px; }
@@ -94,33 +116,31 @@
 .btn.primary:hover, .btn.light:hover, .send:not(:disabled):hover { background: var(--metal-hover); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
 .btn.ghost { background: transparent; box-shadow: none; color: var(--text-2); }
 .btn.ghost:hover { background: var(--hover-fill); color: var(--text); box-shadow: none; }
-/* Disabled reads as disabled without colour: faded, flat, no hover, no press. */
 .btn:disabled, .btn.primary:disabled, .send:disabled, .icon-btn:disabled {
   opacity: 0.42; transform: none; cursor: default; pointer-events: none;
-  background: rgb(var(--tint-rgb) / 0.06); color: var(--text-2); box-shadow: none;
+  background: var(--fill-1); color: var(--text-2); box-shadow: none;
 }
 .icon-btn { border-radius: 7px; transition: transform var(--t) var(--spring-snappy); }
 .icon-btn:hover { background: var(--hover-fill); color: var(--text); }
 .icon-btn:active { background: var(--press-fill); transform: scale(0.94); }
-.chip { height: 20px; padding: 0 7px; border-radius: 6px; background: rgb(var(--tint-rgb) / 0.07); }
-.kbd { border-radius: 4px; background: rgb(var(--tint-rgb) / 0.07); box-shadow: var(--edge-soft); }
-
-/* Fields: sunk, a soft edge; focus is the ring below. */
+.chip { height: 20px; padding: 0 7px; border-radius: 6px; background: var(--fill-2); }
+.kbd { border-radius: 4px; background: var(--fill-2); box-shadow: var(--edge-soft); }
 .field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row, .sidebar-search, .search-pill {
   border: 0; border-radius: var(--r-control); background: var(--sunk); box-shadow: var(--edge-soft);
 }
 .field input:hover, .field textarea:hover, .field select:hover, .search-pill:hover { background: var(--sunk); box-shadow: var(--edge-specular); }
 .field input:focus, .field textarea:focus, .field select:focus, input.input:focus { background: var(--sunk); box-shadow: var(--edge-specular); }
-
-/* Segmented controls and switches: the chosen one is lit, restrained. */
 .segmented { border-radius: var(--r-control); background: var(--sunk); box-shadow: var(--edge-soft); }
 .segmented-thumb { border-radius: 6px; background: var(--active-fill); box-shadow: var(--active-rim); transition: transform var(--t-spring) var(--spring-snappy); }
 .segmented button[aria-pressed="true"], .seg-float button[aria-selected="true"] { color: var(--text); font-weight: 600; }
 .seg-float button[aria-selected="true"] { background: var(--active-fill); box-shadow: var(--active-rim); }
+button.presence, .titlebar .btn:not(.primary) { background: var(--fill-1); box-shadow: var(--edge-soft); }
+button.presence:hover, .titlebar .btn:not(.primary):hover { background: var(--fill-2); box-shadow: var(--edge-specular); }
 
 /* ---------- States: hover, pressed, selected (a tint and a rim, so it reads without colour too) ---------- */
 .list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button { transition: transform var(--t) var(--spring-snappy); }
-.list-row { border-radius: var(--r-control); }
+.list-row, .home-row-main { border-radius: var(--r-control); }
+.palette-row, .pick-option, .menu button { border-radius: 8px; }
 .list-row:hover, .palette-row:hover, .tree-row:hover, .home-row-main:hover, .doc-row:hover, .menu button:hover { background: var(--hover-fill); color: var(--text); }
 .list-row:active, .home-row-main:active, .doc-row:active { background: var(--press-fill); transform: none; }
 .list-row[aria-selected="true"], .list-row[aria-current="true"], .palette-row[aria-selected="true"], .tree-row[aria-selected="true"], .doc-row[aria-selected="true"] {
@@ -128,7 +148,6 @@
 }
 .pick-option.active { background: var(--active-fill); box-shadow: var(--active-rim); color: var(--text); }
 .pick-option.active .pick-text small { color: var(--text-2); opacity: 1; }
-/* The rail: monochrome glyphs; the current view is lit. */
 .rail-btn { width: 38px; height: 36px; border-radius: var(--r-control); transition: transform var(--t) var(--spring-snappy); }
 .rail-btn:hover { background: var(--hover-fill); }
 .rail-btn:active { transform: scale(0.92); }
@@ -136,25 +155,56 @@
 .rail-indicator { margin-left: -19px; transition: transform var(--t-spring) var(--spring-smooth), opacity var(--t-fast); }
 .rail-btn[aria-current="page"] { color: var(--text); }
 .rail.has-indicator .rail-btn[aria-current="page"] { background: transparent; box-shadow: none; }
-/* Title-bar controls: quiet, on the chrome. */
-button.presence, .titlebar .btn:not(.primary) { background: rgb(var(--tint-rgb) / 0.06); box-shadow: var(--edge-soft); }
-button.presence:hover, .titlebar .btn:not(.primary):hover { background: rgb(var(--tint-rgb) / 0.1); box-shadow: var(--edge-specular); }
 
-/* Board blocks: solid raised tiles (no blur on the canvas); selected is a crisp violet ring, no halo. */
-.node { -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; background: var(--surface-raised); box-shadow: var(--edge-specular), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
-.react-flow__node:hover .node { box-shadow: inset 0 0 0 1px rgb(var(--tint-rgb) / 0.16), inset 0 1px 0 rgb(var(--tint-rgb) / 0.14), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
-.react-flow__node.selected .node { box-shadow: inset 0 0 0 1.5px rgb(var(--accent-rgb) / 0.85), inset 0 1px 0 rgb(var(--tint-rgb) / 0.12), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
-.node.running { box-shadow: inset 0 0 0 1.5px var(--run), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
+/* ---------- Shape, type and rhythm: one radius scale, one type scale, an 8pt rhythm ---------- */
+/* Radii: controls and rows 10, cards and panes 14, floating windows 18, chips and counts round. */
+.btn, .field input, .field textarea, .field select, input.input, .search-pill, .sidebar-search, .segmented, .pick-btn, .catalog-search { border-radius: var(--r-control); }
+.btn.sm, .icon-btn { border-radius: 8px; }
+.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button, .rail-btn, .rail-indicator { border-radius: var(--r-row); }
+.card, .settings-card, .catalog-card, .team-card, .doc-drop, .suggest-card, .learn-agent, .widget, .kpi, .task-card { border-radius: var(--r-card); }
+.chip, .roster-chip, .hm-count, .kbd { border-radius: 999px; }
+.kbd { padding: 0 6px; }
+.segmented-thumb, .seg-float button { border-radius: 8px; }
 
-/* Chat: the person's message is a raised bubble. */
-.msg.user .bubble { background: var(--surface-raised-2); box-shadow: var(--edge-soft); border: 0; }
+/* Type: 14 to read, 12.5 for what is secondary, 12 for labels, titles semibold and tight. */
+.app { font-size: 14px; }
+.list-row .title, .home-row .title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.list-row .sub, .home-row .sub { font-size: 12.5px; color: var(--text-3); }
+.list-row .time { font-size: 12px; color: var(--text-3); }
+.sidebar-head h2 { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
+.sidebar-group, .section-label, .palette-group, .knowledge-h { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+.view-head h1, .hm-head h2, .settings-card-head h2, .lane-head { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
+.hm-hello h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.035em; }
+.btn { font-size: 13px; font-weight: 600; }
+.chip { height: 22px; padding: 0 9px; font-size: 12px; font-weight: 550; }
 
-/* Home and counts. */
-.home-row-main { border-radius: var(--r-control); }
-.roster-chip { background: rgb(var(--tint-rgb) / 0.06); box-shadow: var(--edge-soft); }
-.roster-chip:hover { background: rgb(var(--tint-rgb) / 0.1); }
-.start-progress i { background: var(--ok); }
-.hm-count, .doctor-count.fail, .doctor-count.warn { color: var(--on-accent); }
+/* Rhythm: rows breathe, sections are far enough apart to read as sections. */
+.sidebar { padding: 8px 12px 12px 8px; }
+.sidebar-group { padding: 20px 12px 8px; }
+.list-row { padding: 10px 12px; }
+.view-head { height: 56px; padding: 0 24px; }
+.home-inner.hm { max-width: 780px; gap: 40px; padding-top: 28px; }
+.hm-head { padding: 0 12px 8px; }
+.home-row-main { padding: 12px; }
+.settings-card { padding: 22px 24px 24px; }
+.settings-row { min-height: 56px; }
+.lane-head { padding: 12px 14px 10px; }
+
+/* Fewer boxes: sections in the page and groups in the inspector are flat, a hairline between rows. */
+.start-card, .lane { background: transparent; box-shadow: none; }
+.start-card { padding: 0; }
+.start-steps li { background: transparent; box-shadow: none; }
+.ap-list { background: transparent; box-shadow: none; border-radius: 0; }
+.ap-list > * + * { box-shadow: inset 0 1px 0 var(--hairline-color); }
+.ap-action { border-radius: 12px; background: var(--fill-1); box-shadow: var(--edge-soft); }
+.ap-action:hover { background: var(--fill-2); }
+
+/* Less text: the palette says what a command does only on the row you are on; a chat answer's numbers and
+   rating show when you point at it (or once rated). */
+.palette-row .hint, .palette-row .tag { opacity: 0; transition: opacity var(--t-fast); }
+.palette-row[aria-selected="true"] .hint, .palette-row[aria-selected="true"] .tag { opacity: 1; }
+.msg .meta { opacity: 0; transition: opacity var(--t-fast); }
+.msg:hover .meta, .msg:focus-within .meta, .msg .meta:has([aria-pressed="true"]) { opacity: 1; }
 
 /* ---------- Focus: a clear 2px ring in the accent (McBot's violet by default), keyboard only ---------- */
 :focus-visible,
@@ -166,12 +216,14 @@ button.presence:hover, .titlebar .btn:not(.primary):hover { background: rgb(var(
 .btn.primary:focus-visible, .btn.light:focus-visible { box-shadow: var(--metal-edge); }
 .rail-btn:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible { outline-offset: -2px; }
 .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible, input.input:focus-visible,
-.composer textarea:focus-visible, .team-compose textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-/* The composer and the ask bar show focus on the whole box, not the bare textarea inside. */
+.team-compose textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .composer textarea:focus-visible, .dash-ask input:focus-visible, .ask-bar input:focus-visible { outline: none; }
 .composer:has(textarea:focus-visible), .dash-ask:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* ---------- Motion: transform and opacity only (no blur, size or colour animations) ---------- */
+/* ---------- Motion: transform and opacity only ---------- */
+/* Entrances hold their first frame only: an animation kept in effect after it ends (fill "both") makes
+   Chromium stop the bars inside from blurring what scrolls under them. */
+.main, .page-enter, .thread, .view, .msg { animation-fill-mode: backwards; }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

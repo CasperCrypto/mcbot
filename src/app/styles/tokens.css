@@ -199,14 +199,14 @@
    * are frosted: what lies behind them is blurred past reading, only its light comes through).
    */
   --mat-ultrathin: rgba(255, 255, 255, 0.06);
-  --mat-thin: rgba(22, 23, 31, 0.8);
-  --mat-regular: rgba(22, 23, 31, 0.86);
-  --mat-thick: rgba(22, 23, 31, 0.88);
+  --mat-thin: rgba(54, 54, 72, 0.64);
+  --mat-regular: rgba(54, 54, 72, 0.64);
+  --mat-thick: rgba(48, 48, 64, 0.72);
   /* Panels you read and type in (inspector, team chat, side panels): solid, so the board never shows through their text. */
   --mat-panel: #16171f;
   --mat-chrome: rgba(15, 15, 17, 0.84);
-  --mat-blur: blur(32px) saturate(180%);
-  --mat-blur-strong: blur(32px) saturate(180%);
+  --mat-blur: blur(40px) saturate(180%);
+  --mat-blur-strong: blur(40px) saturate(180%);
   /* glass edge: a specular top light and a barely-there rim: depth without an outline */
   --mat-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.055);
   --mat-edge-strong: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -229,48 +229,56 @@
   --t-spring-long: 620ms;
 
   /*
-   * Depth (owner's decision, v5): authentic macOS depth and hierarchy, not everything see-through.
-   * Three levels, each with one job:
-   *   primary — the workspace and reading panes: clean, dark, solid (--surface-primary, --surface-reading);
-   *   secondary — the sidebar and inspectors: subtly translucent (--surface-secondary);
-   *   floating — popovers, menus, dialogs, ⌘K: smoked frosted glass (--glass-float, --glass-blur)
-   *     with a crisp 1px specular edge (--edge-specular) and 1px hairlines inside (--hairline-color).
-   * Blur only on top-level shells, side panels and floating layers, never inside scrolling lists or
-   * cards; where blur is missing, --glass-fallback. What is active is lit by a restrained violet
-   * (the accent): a tint and a subtle inner rim (--active-fill, --active-rim), never a glow.
-   * The window behind the panes carries the faintest light of the accent (--ambient).
+   * Glass windows (owner's decision, v6: "like Raycast's menu: just the windows have the glass").
+   * The window is the glass: on macOS it is real (tauri.conf.json `windowEffects`: the desktop
+   * shows through, blurred, and the page paints only --window-tint); elsewhere the page paints a
+   * soft wallpaper of its own (--wallpaper) under the same tint. Inside, content sits flat on the
+   * glass: the workspace is a slightly darker well (--pane), cards and fields a whisper of fill,
+   * hairlines divide. What floats over it (menus, popovers, dialogs, ⌘K, inspectors) is its own
+   * glass window, lighter, blurred, with a crisp 1px specular edge (--pop, --edge-specular).
+   * Blur only on windows, never inside scrolling lists or cards; --pop-fallback where blur is
+   * missing. What is active is a restrained violet tint and inner rim (--active-*), never a glow.
    */
-  --ambient: radial-gradient(70% 50% at 50% -16%, rgb(var(--accent-rgb) / 0.12), transparent 62%);
-  --surface-window: #08090c;
-  --surface-primary: #12131a;
-  --surface-reading: #0e0f14;
-  --surface-raised: #191a22;
-  --surface-raised-2: #20212a;
-  --surface-raised-3: #262732;
-  --surface-secondary: rgba(16, 17, 24, 0.72);
-  --glass-float: rgba(22, 23, 31, 0.86);
-  --glass-fallback: rgba(22, 23, 31, 0.96);
-  --glass-blur: blur(32px) saturate(180%);
-  --edge-specular: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --edge-soft: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.055);
-  --hairline-color: rgba(255, 255, 255, 0.07);
-  --drop-float: 0 24px 64px -16px rgba(0, 0, 0, 0.75), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
-  --drop-pane: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
-  --hover-fill: rgba(255, 255, 255, 0.055);
-  --press-fill: rgba(255, 255, 255, 0.085);
-  --active-fill: rgb(var(--accent-rgb) / 0.16);
-  --active-rim: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --sunk: #0c0d12;
+  --wallpaper:
+    radial-gradient(closest-side circle at 104% 112%, transparent 78%, rgb(var(--accent-rgb) / 0.34) 83%, transparent 90%),
+    radial-gradient(closest-side circle at -14% -30%, transparent 80%, rgba(140, 150, 255, 0.24) 85%, transparent 92%),
+    radial-gradient(70% 60% at 100% 0%, rgb(var(--accent-rgb) / 0.26), transparent 70%),
+    radial-gradient(60% 60% at 0% 100%, rgba(72, 84, 200, 0.28), transparent 70%),
+    linear-gradient(155deg, #17152c, #0c0c18 52%, #141333);
+  --window-tint: rgba(16, 16, 24, 0.5);
+  --window-tint-flat: rgba(14, 14, 22, 0.42);
+  --pane: rgba(0, 0, 0, 0.22);
+  --pane-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --fill-1: rgba(255, 255, 255, 0.045);
+  --fill-2: rgba(255, 255, 255, 0.075);
+  --fill-3: rgba(255, 255, 255, 0.11);
+  --pop: rgba(54, 54, 72, 0.64);
+  --pop-fallback: rgba(34, 34, 46, 0.97);
+  --pop-native: rgba(44, 44, 60, 0.88);
+  --pop-blur: blur(40px) saturate(180%);
+  --bar-glass: rgba(12, 12, 18, 0.55);
+  --composer-glass: rgba(40, 40, 54, 0.6);
+  --block: rgba(26, 26, 36, 0.92);
+  --edge-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --edge-soft: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --hairline-color: rgba(255, 255, 255, 0.08);
+  --drop-float: 0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+  --hover-fill: rgba(255, 255, 255, 0.06);
+  --press-fill: rgba(255, 255, 255, 0.1);
+  --active-fill: rgb(var(--accent-rgb) / 0.18);
+  --active-rim: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sunk: rgba(0, 0, 0, 0.26);
   --focus-ring: rgb(var(--accent-rgb));
   /* the main button: liquid metal (white, a bright top edge, a soft shine below) */
   --metal-bg: #f5f5f7;
   --metal-fg: #0b0b0c;
   --metal-hover: #ffffff;
   --metal-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45);
-  --r-pane: 12px;
-  --r-card: 10px;
-  --r-control: 8px;
-  --r-float: 14px;
+  --r-pane: 14px;
+  --r-card: 14px;
+  --r-row: 10px;
+  --r-control: 10px;
+  --r-pop: 18px;
 
   /* layout */
   --titlebar-h: 46px;

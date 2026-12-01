@@ -372,23 +372,32 @@ Change them additively; a breaking change bumps the version.
   paint; every window follows at once) and the **Size** (100–145%, **120% by default**: the owner
   found 100% too small; ⌘+ / ⌘−): the app window's own zoom (Tauri `setZoom`,
   `core:webview:allow-set-webview-zoom`; never a CSS zoom, which breaks React Flow), so the native
-  browser page is placed in zoomed units (`uiZoom`). **Depth, not glass everywhere** (owner's decision, v5;
-  `styles/liquid.css`, loaded last, tokens under "Depth"): three surface levels. *Primary* (the workspace and
-  reading panes, `.main`, the chat's header and composer, cards in it): clean, dark, solid (`--surface-primary`
-  `#12131A`, `--surface-reading` `#0E0F14`, `--surface-raised*`). *Secondary* (the window chrome: title bar, rail,
-  sidebar; the inspectors and side panels): subtly translucent (`--surface-secondary`, rgba(16,17,24,.72)) over the
-  faintest accent light (`--ambient`, the one gradient allowed). *Floating* (popovers, menus, dialogs, ⌘K, the dock):
-  smoked frosted glass (`--glass-float`, `--glass-blur` 32px, saturate 180%) with a crisp 1px specular edge
-  (`--edge-specular`) and 1px hairlines inside (`--hairline-color`). `backdrop-filter` only on top-level shells, side
-  panels and floating layers, never inside scrolling lists, cards or board blocks (tooltips are solid for that
-  reason); every blur has an `@supports not` fallback (`--glass-fallback`). Write `-webkit-backdrop-filter` before
-  `backdrop-filter`: with a `var()` value the minifier keeps only the last, and Chromium (WebView2) needs the
-  unprefixed one. What is active (selected rows, the current view, a chosen segment) is a restrained violet tint and
-  inner rim (`--active-fill`, `--active-rim`), never an outer glow, so hover, selected, pressed and disabled read
-  apart without colour alone. Focus is a 2px accent outline on `:focus-visible` (`--focus-ring`). Compact and dense:
-  30px buttons, 8px control radius, 10px cards. Primary and secondary text meet WCAG AA (4.5:1) on every level
-  (`--text-3` is `#8e8e98`); ink on an accent fill is `--on-accent` (dark on the violet). Only transform and
-  opacity animate (the island's morph is the one exception), and reduced motion stops it all.
+  browser page is placed in zoomed units (`uiZoom`). **Glass windows** (owner's decision, v6: "like Raycast's menu, just the windows have the
+  glass"; `styles/liquid.css`, loaded last, tokens under "Glass windows"): the window is the glass. On macOS it is
+  real: the main window is transparent with `windowEffects` `liquidGlassRegular` (macOS 26) falling back to
+  `hudWindow` (tauri.conf.json; `new_window` in `src-tauri/src/lib.rs` the same), `main.tsx` sets
+  `data-glass="native"` there, and the page paints only a tint (`--window-tint`), so the desktop shows through,
+  blurred. Elsewhere (Windows, Linux, the browser, the demo) the page paints its own soft wallpaper
+  (`--wallpaper`) under the same tint. Inside, content sits flat on the glass: the workspace is a slightly darker
+  well (`--pane`); sections are flat with a hairline between rows (Home's Get started, kanban lanes, the
+  inspector's groups), cards, fields and buttons a whisper of fill (`--fill-*`) with a soft edge; no glass on
+  buttons or cards, no box inside a box. What floats (menus, popovers, dialogs, ⌘K, inspectors, the dock) is its
+  own lighter glass window (`--pop`, `--pop-blur`, a crisp 1px `--edge-specular`, hairlines inside, its secondary
+  text lighter so it meets AA), denser on the native glass (`--pop-native`), where a web blur may find nothing
+  behind it. `backdrop-filter` only on those windows, never inside scrolling lists, cards or board blocks
+  (tooltips are solid for that reason); every blur has an `@supports not` fallback (`--pop-fallback`). Write
+  `-webkit-backdrop-filter` before `backdrop-filter`: with a `var()` value the minifier keeps only the last, and
+  Chromium (WebView2) needs the unprefixed one. Entrances use fill mode `backwards`, never `both`: an animation
+  kept in effect after it ends stops Chromium blurring inside that element. The chat needs no blur: its thread
+  scrolls between header and composer and fades out at both edges (a mask). **Shapes, type, rhythm:** one radius
+  scale (controls and rows 10, cards and panes 14, floating windows 18, chips and counts round), one type scale
+  (14 to read, 12.5 secondary, 12 labels, titles semibold and tight, Home's greeting 32), an 8pt rhythm (rows 10–12
+  padding, sections 40 apart). What is active (selected rows, the current view, a chosen segment) is a restrained
+  violet tint and inner rim (`--active-fill`, `--active-rim`), never an outer glow, so hover, selected, pressed and
+  disabled read apart without colour alone. Focus is a 2px accent outline on `:focus-visible` (`--focus-ring`).
+  Primary and secondary text meet WCAG AA (`--text-3` is `#8e8e98`); ink on an accent fill is `--on-accent`
+  (dark on the violet). Only transform and opacity animate (the island's morph is the one exception), and
+  reduced motion stops it all.
   Hairlines only divide rows inside a group (`--divide`). Tight radii (controls 7–8, cards 10–12,
   sheets 14). State colours are muted (`--ok-rgb`, `--warn-rgb`, `--fail-rgb`), shown as a small dot or
   glyph, never a tinted block: chips are neutral with a dot, counts are the accent, progress is
@@ -410,8 +419,8 @@ Change them additively; a breaking change bumps the version.
   the person's (McBot's violet by default); no gradients, glows or gradient text beyond the window's `--ambient` light (the website
   has its own exceptions, below).
 - **Glass and springs** (`src/app/styles/glass.css`, before `pro.css`): whatever floats over content
-  (sheets, menus, the dock, the inspector) is frosted glass — `--mat-*` fill (the "Depth" levels), `--mat-blur`,
-  a specular edge — never a gradient; content surfaces, board blocks, tooltips, the chat header and composer stay solid. The palette, menus and sheets
+  (sheets, menus, the dock, the inspector) is frosted glass — `--mat-*` fill (the "Glass windows" pop), `--mat-blur`,
+  a specular edge — never a gradient; board blocks and tooltips stay near-solid; the chat header and composer need no blur. The palette, menus and sheets
   (`--mat-regular`, `--mat-thick`) blur what lies behind past reading, so only its light comes through. Motion uses `--spring-snappy`
   (controls), `--spring-bouncy` (things that arrive) and `--spring-smooth` (things that move):
   real springs via CSS `linear()` where supported, cubic fallbacks in tokens.css. The rail's
@@ -432,7 +441,9 @@ Change them additively; a breaking change bumps the version.
   the last value while they animate out. Loading shows flat breathing placeholders
   (`SkeletonCards`, `.skeleton`), never "Loading…".
 - **Less text.** No explanatory paragraphs in the UI. Labels are short; detail
-  lives in tooltips (`data-tip`). Empty states are one line plus one action (`Empty` in `ui.tsx` turns
+  lives in tooltips (`data-tip`). ⌘K shows a command's hint and action only on the row you are on; a chat answer's
+  time, tokens, cost and rating show when you point at it (or once rated); a name is never repeated as an id
+  under it (the board's sidebar); Home has no date line and Tasks no "N open" (the lanes count). Empty states are one line plus one action (`Empty` in `ui.tsx` turns
   any longer words into the title's tooltip); a Settings card's `sub` is its title's tooltip.
 - **Home** (`views/HomeView.tsx`) has one job: a greeting and the ask field, the team as a row of faces
   (a dot when one works, asks or is stuck), then only sections with something in them (Needs you, At
@@ -743,7 +754,8 @@ MCBOT_E2E=1 npm test   also run the real end-to-end test on McBot's own Hermes
   type (Raycast-class finish, never its look or trade dress). Owner's rule: no gradients, glows,
   dotted grids or status dots, with the exceptions of the owner's decision v5 for a cinematic hero: a violet-silver
   horizon (`.horizon`, a bright near arc and a faint far one) behind the showcase window, which is up to 1320px wide
-  and shows the app's real layers (translucent chrome over the light, a solid chat pane, a crisp specular edge);
+  and sits on a desktop (deep indigo under the horizon, sweeping lines of light, `.horizon i`) as McBot does on a Mac:
+  the window itself is glass, its content flat on it, the chat a slightly darker well, a crisp specular edge;
   buttons are tactile glass pills, the main one with a liquid-metal violet-into-silver rim; the nav is bare at the top
   and glass once the page scrolls under it; the site's accent and focus ring are McBot's violet. No gray boxes behind
   brand logos, and no scroll-jacking. The copy

@@ -26,6 +26,10 @@ document.addEventListener("pointerdown", (e) => {
 const meta = (window as unknown as { __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } } }).__TAURI_INTERNALS__;
 const pill = meta?.metadata?.currentWindow?.label === "island";
 if (pill) document.documentElement.dataset.island = "";
+// On macOS McBot's windows are glass (tauri.conf.json `windowEffects`, `new_window`): the desktop shows through,
+// blurred, and the page paints only a tint. Everywhere else the page paints its own soft wallpaper behind the glass.
+const label = meta?.metadata?.currentWindow?.label ?? "";
+if (document.documentElement.dataset.shell === "mac" && (label === "main" || label.startsWith("board-"))) document.documentElement.dataset.glass = "native";
 
 // The accent colour, before the first paint; then follow the other windows. The floating pill
 // is black and see-through around it, so it keeps its own look.
