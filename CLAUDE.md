@@ -367,17 +367,28 @@ Change them additively; a breaking change bumps the version.
 ## UI invariants
 
 - **Look:** quiet, pro, Apple-native, and **dark, always** (owner's decision: no light or system
-  appearance). Settings → Appearance (and ⌘K) picks one of macOS's eight accent colours
+  appearance). Settings → Appearance (and ⌘K) picks the accent: McBot's violet (`#9675FF`, the default) or one of macOS's eight
   (`lib/appearance.ts`: `data-accent` on `<html>`, kept per computer, applied before the first
   paint; every window follows at once) and the **Size** (100–145%, **120% by default**: the owner
   found 100% too small; ⌘+ / ⌘−): the app window's own zoom (Tauri `setZoom`,
   `core:webview:allow-set-webview-zoom`; never a CSS zoom, which breaks React Flow), so the native
-  browser page is placed in zoomed units (`uiZoom`). **Liquid glass** (owner's decision, v4, the
-  website's look as Raycast's menus draw it; `styles/liquid.css`, loaded last, tokens under "Liquid glass"):
-  the window is black with a quiet light of the person's accent behind it (`--ambient`, the one gradient
-  allowed); the page, cards, groups, fields, buttons and chips are see-through glass over it
-  (`--glass-*`) edged by a specular rim, brighter on top (`--glass-rim*`), never a flat outline; roomier
-  controls (32px buttons, 10px radius, 14–16px cards); the main button is liquid metal (`--metal-*`).
+  browser page is placed in zoomed units (`uiZoom`). **Depth, not glass everywhere** (owner's decision, v5;
+  `styles/liquid.css`, loaded last, tokens under "Depth"): three surface levels. *Primary* (the workspace and
+  reading panes, `.main`, the chat's header and composer, cards in it): clean, dark, solid (`--surface-primary`
+  `#12131A`, `--surface-reading` `#0E0F14`, `--surface-raised*`). *Secondary* (the window chrome: title bar, rail,
+  sidebar; the inspectors and side panels): subtly translucent (`--surface-secondary`, rgba(16,17,24,.72)) over the
+  faintest accent light (`--ambient`, the one gradient allowed). *Floating* (popovers, menus, dialogs, ⌘K, the dock):
+  smoked frosted glass (`--glass-float`, `--glass-blur` 32px, saturate 180%) with a crisp 1px specular edge
+  (`--edge-specular`) and 1px hairlines inside (`--hairline-color`). `backdrop-filter` only on top-level shells, side
+  panels and floating layers, never inside scrolling lists, cards or board blocks (tooltips are solid for that
+  reason); every blur has an `@supports not` fallback (`--glass-fallback`). Write `-webkit-backdrop-filter` before
+  `backdrop-filter`: with a `var()` value the minifier keeps only the last, and Chromium (WebView2) needs the
+  unprefixed one. What is active (selected rows, the current view, a chosen segment) is a restrained violet tint and
+  inner rim (`--active-fill`, `--active-rim`), never an outer glow, so hover, selected, pressed and disabled read
+  apart without colour alone. Focus is a 2px accent outline on `:focus-visible` (`--focus-ring`). Compact and dense:
+  30px buttons, 8px control radius, 10px cards. Primary and secondary text meet WCAG AA (4.5:1) on every level
+  (`--text-3` is `#8e8e98`); ink on an accent fill is `--on-accent` (dark on the violet). Only transform and
+  opacity animate (the island's morph is the one exception), and reduced motion stops it all.
   Hairlines only divide rows inside a group (`--divide`). Tight radii (controls 7–8, cards 10–12,
   sheets 14). State colours are muted (`--ok-rgb`, `--warn-rgb`, `--fail-rgb`), shown as a small dot or
   glyph, never a tinted block: chips are neutral with a dot, counts are the accent, progress is
@@ -396,12 +407,11 @@ Change them additively; a breaking change bumps the version.
   the island, colour tiles, swatches, note paper. `src/app/styles/pro.css` (loaded last) is the
   finish of every shared element (buttons, fields, chips, cards, tiles, nodes, dock, composer,
   Home). Colour means identity (agents, node kinds) or state (running, ok, failed), flat: the accent is
-  the person's (system blue by default); no gradients, glows or gradient text beyond the window's `--ambient` light (the website follows
-  the same rule).
+  the person's (McBot's violet by default); no gradients, glows or gradient text beyond the window's `--ambient` light (the website
+  has its own exceptions, below).
 - **Glass and springs** (`src/app/styles/glass.css`, before `pro.css`): whatever floats over content
-  (sheets, menus, tooltips, the dock, board blocks, the inspector, the chat header and composer)
-  is frosted glass — `--mat-*` fill, a strong `--mat-blur`, a specular top light and the faintest
-  rim (`--mat-edge`) — never a gradient; content surfaces stay solid. The palette, menus and sheets
+  (sheets, menus, the dock, the inspector) is frosted glass — `--mat-*` fill (the "Depth" levels), `--mat-blur`,
+  a specular edge — never a gradient; content surfaces, board blocks, tooltips, the chat header and composer stay solid. The palette, menus and sheets
   (`--mat-regular`, `--mat-thick`) blur what lies behind past reading, so only its light comes through. Motion uses `--spring-snappy`
   (controls), `--spring-bouncy` (things that arrive) and `--spring-smooth` (things that move):
   real springs via CSS `linear()` where supported, cubic fallbacks in tokens.css. The rail's
@@ -731,8 +741,12 @@ MCBOT_E2E=1 npm test   also run the real end-to-end test on McBot's own Hermes
   the crew at the end use `site/foods.js`. Clean and flat like a Mac page: system font, black and
   gray surfaces, white buttons; near-black cards with hairline borders, a floating nav, big tight
   type (Raycast-class finish, never its look or trade dress). Owner's rule: no gradients, glows,
-  dotted grids or status dots (one exception, owner's decision v4: the hero's horizon light, `.horizon`, behind the
-  hero window, which is liquid glass like the app and wide, up to 1320px), no gray boxes behind brand logos, and no scroll-jacking. The copy
+  dotted grids or status dots, with the exceptions of the owner's decision v5 for a cinematic hero: a violet-silver
+  horizon (`.horizon`, a bright near arc and a faint far one) behind the showcase window, which is up to 1320px wide
+  and shows the app's real layers (translucent chrome over the light, a solid chat pane, a crisp specular edge);
+  buttons are tactile glass pills, the main one with a liquid-metal violet-into-silver rim; the nav is bare at the top
+  and glass once the page scrolls under it; the site's accent and focus ring are McBot's violet. No gray boxes behind
+  brand logos, and no scroll-jacking. The copy
   sells three reasons in plain words (no filler, no placeholder company names): yours (on your
   computer, private, never locked in), any model ("Switch models, not apps") and the harness you
   can see and change by drawing; then what a working team needs, a comparison, three steps, a FAQ

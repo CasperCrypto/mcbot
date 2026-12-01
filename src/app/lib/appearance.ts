@@ -6,7 +6,8 @@
  * window's own zoom (Tauri's webview zoom: text, controls and the board grow together, and React
  * Flow keeps working, which a CSS zoom would break); in a web browser the browser's zoom does it.
  */
-export const ACCENTS = ["blue", "purple", "pink", "red", "orange", "yellow", "green", "graphite"] as const;
+/** McBot's own violet first (the default: restrained violet for what is active, the website's light), then macOS's eight. */
+export const ACCENTS = ["violet", "blue", "purple", "pink", "red", "orange", "yellow", "green", "graphite"] as const;
 export type Accent = (typeof ACCENTS)[number];
 /** How big the app is drawn. Larger than 100% by default: the owner found 100% too small to read. */
 export const SCALES = [1, 1.1, 1.2, 1.3, 1.45] as const;
@@ -14,11 +15,11 @@ export interface Appearance { accent: Accent; scale: number }
 
 /** Each accent's swatch, for the picker. */
 export const ACCENT_SWATCH: Record<Accent, string> = {
-  blue: "#0a84ff", purple: "#bf5af2", pink: "#ff375f", red: "#ff453a", orange: "#ff9f0a", yellow: "#ffd60a", green: "#30d158", graphite: "#98989d",
+  violet: "#9675ff", blue: "#0a84ff", purple: "#bf5af2", pink: "#ff375f", red: "#ff453a", orange: "#ff9f0a", yellow: "#ffd60a", green: "#30d158", graphite: "#98989d",
 };
 
 export const APPEARANCE_KEY = "mcbot.appearance";
-export const DEFAULT_APPEARANCE: Appearance = { accent: "blue", scale: 1.2 };
+export const DEFAULT_APPEARANCE: Appearance = { accent: "violet", scale: 1.2 };
 
 /** Read a stored preference; anything unknown falls back to the default. */
 export function parseAppearance(raw: string | null): Appearance {
@@ -69,7 +70,7 @@ async function applyZoom(scale: number): Promise<void> {
 
 /** Put the accent on <html> (synchronously: call it before the first paint), and zoom the app window. */
 export function applyAppearance(a: Appearance, root: HTMLElement = document.documentElement): void {
-  if (a.accent === "blue") delete root.dataset.accent;
+  if (a.accent === DEFAULT_APPEARANCE.accent) delete root.dataset.accent;
   else root.dataset.accent = a.accent;
   void applyZoom(a.scale);
 }

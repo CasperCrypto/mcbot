@@ -11,11 +11,11 @@
   /* surfaces, darkest to lightest: a deep, neutral black for the chrome, one step up for content,
      cards and groups a step above that. What sits in the page has no outline: its edge is the
      step in fill and a soft lift (owner's decision, v3); hairlines only divide rows. */
-  --bg-window: #000000;
-  --bg-chrome: #000000;
-  --bg-sidebar: #000000;
-  --bg-main: #131315;
-  --bg-canvas: #101012;
+  --bg-window: #08090c;
+  --bg-chrome: #08090c;
+  --bg-sidebar: #08090c;
+  --bg-main: #12131a;
+  --bg-canvas: #12131a;
   --bg-raised: #1d1d21;
   --bg-card: #19191c;
   --bg-hover: #222226;
@@ -47,16 +47,17 @@
   /* text */
   --text: #ededf0;
   --text-2: #a6a6af;
-  --text-3: #75757e;
+  --text-3: #8e8e98; /* 5.7:1 on the workspace (AA for secondary text) */
   --text-4: #50505a;
 
   /* brand + state */
   /* macOS system colours (dark): flat, no gradients. The accent is the person's (blue by default):
      its channels drive the soft, line and focus variants below. */
-  --accent-rgb: 10 132 255;
-  --accent: #0a84ff;
-  --accent-text: #409cff;
-  --on-accent: #ffffff;
+  --accent-rgb: 150 117 255;
+  --accent: #9675ff;
+  --accent-text: #b9a4ff;
+  /* ink on an accent fill: dark on McBot's violet (5.9:1; white would be 3.3:1) */
+  --on-accent: #0d0b18;
   --accent-soft: rgb(var(--accent-rgb) / 0.16);
   --accent-line: rgb(var(--accent-rgb) / 0.6);
   --focus: 0 0 0 3px rgb(var(--accent-rgb) / 0.4);
@@ -92,7 +93,7 @@
   --sink-k: 1;
 
   /* surfaces with one job */
-  --bg-tooltip: #232327;
+  --bg-tooltip: #1a1b23;
   --bg-bubble: #222226;
   --bg-composer: #18181b;
   --bg-node: rgba(30, 30, 34, 0.94);
@@ -197,18 +198,18 @@
    * the thicker its material, so what is behind never hurts reading (the palette, menus and sheets
    * are frosted: what lies behind them is blurred past reading, only its light comes through).
    */
-  --mat-ultrathin: rgba(40, 40, 46, 0.42);
-  --mat-thin: rgba(32, 32, 37, 0.6);
-  --mat-regular: rgba(30, 30, 34, 0.84);
-  --mat-thick: rgba(26, 26, 30, 0.9);
+  --mat-ultrathin: rgba(255, 255, 255, 0.06);
+  --mat-thin: rgba(22, 23, 31, 0.8);
+  --mat-regular: rgba(22, 23, 31, 0.86);
+  --mat-thick: rgba(22, 23, 31, 0.88);
   /* Panels you read and type in (inspector, team chat, side panels): solid, so the board never shows through their text. */
-  --mat-panel: #17171a;
+  --mat-panel: #16171f;
   --mat-chrome: rgba(15, 15, 17, 0.84);
   --mat-blur: blur(32px) saturate(180%);
-  --mat-blur-strong: blur(48px) saturate(190%);
+  --mat-blur-strong: blur(32px) saturate(180%);
   /* glass edge: a specular top light and a barely-there rim: depth without an outline */
   --mat-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.055);
-  --mat-edge-strong: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 0.5px rgba(255, 255, 255, 0.075);
+  --mat-edge-strong: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   --mat-hover: rgba(255, 255, 255, 0.06);
   --mat-press: rgba(255, 255, 255, 0.09);
   --mat-select: rgba(255, 255, 255, 0.08);
@@ -228,35 +229,48 @@
   --t-spring-long: 620ms;
 
   /*
-   * Liquid glass (owner's decision, v4: the website's glass, as Raycast's menus draw it). The window
-   * is black with a quiet light of the person's accent behind it (--ambient); the page and its cards
-   * are see-through glass over that light, edged by a specular rim, brighter on top. Fills are
-   * translucent, so what lies behind is felt, never read. The main button is liquid metal.
+   * Depth (owner's decision, v5): authentic macOS depth and hierarchy, not everything see-through.
+   * Three levels, each with one job:
+   *   primary — the workspace and reading panes: clean, dark, solid (--surface-primary, --surface-reading);
+   *   secondary — the sidebar and inspectors: subtly translucent (--surface-secondary);
+   *   floating — popovers, menus, dialogs, ⌘K: smoked frosted glass (--glass-float, --glass-blur)
+   *     with a crisp 1px specular edge (--edge-specular) and 1px hairlines inside (--hairline-color).
+   * Blur only on top-level shells, side panels and floating layers, never inside scrolling lists or
+   * cards; where blur is missing, --glass-fallback. What is active is lit by a restrained violet
+   * (the accent): a tint and a subtle inner rim (--active-fill, --active-rim), never a glow.
+   * The window behind the panes carries the faintest light of the accent (--ambient).
    */
-  --ambient:
-    radial-gradient(85% 70% at 50% -22%, rgb(var(--accent-rgb) / 0.3), transparent 64%),
-    radial-gradient(55% 50% at 108% 110%, rgb(var(--accent-rgb) / 0.13), transparent 70%),
-    radial-gradient(45% 45% at -8% 96%, rgb(var(--accent-rgb) / 0.09), transparent 70%);
-  --glass-page: rgba(24, 24, 32, 0.5);
-  --glass-side: rgba(255, 255, 255, 0.012);
-  --glass-card: rgba(255, 255, 255, 0.04);
-  --glass-card-2: rgba(255, 255, 255, 0.065);
-  --glass-card-3: rgba(255, 255, 255, 0.09);
-  --glass-float: rgba(34, 34, 44, 0.62);
-  --glass-float-thick: rgba(28, 28, 36, 0.82);
-  --glass-blur: blur(40px) saturate(175%);
-  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --glass-rim-strong: inset 0 1px 0 rgba(255, 255, 255, 0.17), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --glass-rim-soft: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --glass-drop: 0 30px 80px -24px rgba(0, 0, 0, 0.85), 0 10px 28px -12px rgba(0, 0, 0, 0.6);
-  --glass-sunk: rgba(0, 0, 0, 0.26);
+  --ambient: radial-gradient(70% 50% at 50% -16%, rgb(var(--accent-rgb) / 0.12), transparent 62%);
+  --surface-window: #08090c;
+  --surface-primary: #12131a;
+  --surface-reading: #0e0f14;
+  --surface-raised: #191a22;
+  --surface-raised-2: #20212a;
+  --surface-raised-3: #262732;
+  --surface-secondary: rgba(16, 17, 24, 0.72);
+  --glass-float: rgba(22, 23, 31, 0.86);
+  --glass-fallback: rgba(22, 23, 31, 0.96);
+  --glass-blur: blur(32px) saturate(180%);
+  --edge-specular: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --edge-soft: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.055);
+  --hairline-color: rgba(255, 255, 255, 0.07);
+  --drop-float: 0 24px 64px -16px rgba(0, 0, 0, 0.75), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  --drop-pane: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --hover-fill: rgba(255, 255, 255, 0.055);
+  --press-fill: rgba(255, 255, 255, 0.085);
+  --active-fill: rgb(var(--accent-rgb) / 0.16);
+  --active-rim: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sunk: #0c0d12;
+  --focus-ring: rgb(var(--accent-rgb));
+  /* the main button: liquid metal (white, a bright top edge, a soft shine below) */
   --metal-bg: #f5f5f7;
   --metal-fg: #0b0b0c;
   --metal-hover: #ffffff;
-  --metal-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 22px -8px rgba(255, 255, 255, 0.22);
-  --r-glass: 16px;
-  --r-glass-card: 14px;
-  --r-control: 10px;
+  --metal-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --r-pane: 12px;
+  --r-card: 10px;
+  --r-control: 8px;
+  --r-float: 14px;
 
   /* layout */
   --titlebar-h: 46px;
@@ -270,10 +284,11 @@
    Accent colours, as macOS offers them (System Settings → Appearance).
    Text in the accent is a lighter shade, so it reads on dark.
    ====================================================================== */
-:root[data-accent="purple"] { --accent-rgb: 191 90 242; --accent: #bf5af2; --accent-text: #d28ef6; }
-:root[data-accent="pink"] { --accent-rgb: 255 55 95; --accent: #ff375f; --accent-text: #ff6f8c; }
-:root[data-accent="red"] { --accent-rgb: 255 69 58; --accent: #ff453a; --accent-text: #ff7a71; }
-:root[data-accent="orange"] { --accent-rgb: 255 159 10; --accent: #ff9f0a; --accent-text: #ffb340; }
+:root[data-accent="blue"] { --accent-rgb: 10 132 255; --accent: #0a84ff; --accent-text: #409cff; --on-accent: #ffffff; }
+:root[data-accent="purple"] { --on-accent: #ffffff; --accent-rgb: 191 90 242; --accent: #bf5af2; --accent-text: #d28ef6; }
+:root[data-accent="pink"] { --on-accent: #ffffff; --accent-rgb: 255 55 95; --accent: #ff375f; --accent-text: #ff6f8c; }
+:root[data-accent="red"] { --on-accent: #ffffff; --accent-rgb: 255 69 58; --accent: #ff453a; --accent-text: #ff7a71; }
+:root[data-accent="orange"] { --on-accent: #ffffff; --accent-rgb: 255 159 10; --accent: #ff9f0a; --accent-text: #ffb340; }
 :root[data-accent="yellow"] { --accent-rgb: 255 214 10; --accent: #ffd60a; --accent-text: #ffd60a; --on-accent: #1d1d1f; }
-:root[data-accent="green"] { --accent-rgb: 48 209 88; --accent: #30d158; --accent-text: #5edb7d; }
-:root[data-accent="graphite"] { --accent-rgb: 152 152 157; --accent: #98989d; --accent-text: #c2c2c7; }
+:root[data-accent="green"] { --on-accent: #ffffff; --accent-rgb: 48 209 88; --accent: #30d158; --accent-text: #5edb7d; }
+:root[data-accent="graphite"] { --on-accent: #ffffff; --accent-rgb: 152 152 157; --accent: #98989d; --accent-text: #c2c2c7; }

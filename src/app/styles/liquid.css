@@ -1,133 +1,192 @@
 /*
- * Liquid glass (loaded last; owner's decision, v4). The app takes the website's look: a black
- * window with a quiet light of the person's accent behind it, and everything in front of that light
- * is see-through glass edged by a specular rim, brighter on top, as Raycast's menus draw theirs.
- * Controls are rounder and roomier; the main button is liquid metal (white, a bright top edge, a
- * soft shine below). Tokens only (styles/tokens.css "Liquid glass").
+ * Depth (loaded last; owner's decision, v5). Authentic macOS depth and hierarchy, not a UI where
+ * everything is see-through (tokens: styles/tokens.css "Depth"):
+ *   primary   — the workspace and reading panes: clean, dark, solid, for reading;
+ *   secondary — the window chrome (title bar, rail, sidebar) and the inspectors: subtly translucent;
+ *   floating  — popovers, menus, dialogs, ⌘K, the dock: smoked frosted glass, a crisp 1px specular
+ *               edge, 1px hairlines inside.
+ * Blur lives only on top-level shells, side panels and floating layers: never inside scrolling
+ * lists, cards or board blocks. What is active is lit by a restrained violet (the accent): a tint
+ * and an inner rim, never an outer glow. Compact and dense, as a desktop tool is. Only transform
+ * and opacity animate.
  */
 
-/* ---------- The window: black, and the accent's light behind the glass ---------- */
-.app { background: var(--ambient), var(--bg-window); }
+/* ---------- The window: the chrome is the secondary material over the faintest light ---------- */
+.app { background: linear-gradient(var(--surface-secondary), var(--surface-secondary)), var(--ambient), var(--surface-window); }
+
+/* ---------- Primary: the workspace, solid ---------- */
 .main, .main.flush-left {
-  border: 0; border-radius: var(--r-glass); background: var(--glass-page);
-  box-shadow: var(--glass-rim), var(--glass-drop);
+  border: 0; border-radius: var(--r-pane); background: var(--surface-primary);
+  box-shadow: var(--edge-soft), var(--drop-pane);
 }
-.main { margin: 2px 10px 10px 0; }
-.main.flush-left { margin-left: 10px; }
-/* What was painted the page's colour to hide what is behind now lets the glass through. */
-.canvas, .files-layer, .browser-page, .code-terminal { background: transparent; }
+.main { margin: 0 8px 8px 0; }
+.main.flush-left { margin-left: 8px; }
+.canvas, .files-layer { background: var(--surface-primary); }
+.code-terminal, .browser-page { background: var(--surface-reading); }
+/* The chat's header and composer sit in the reading pane: solid, no blur over the scrolling thread. */
 .thread-head {
-  background: var(--glass-page); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 -1px 0 rgb(var(--tint-rgb) / 0.05);
+  background: var(--surface-primary); -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-bottom: 0; box-shadow: inset 0 -1px 0 var(--hairline-color);
 }
-.react-flow__handle { background: var(--bg-window); }
-
-/* ---------- Rail and sidebars: they sit on the light, roomier ---------- */
-.rail { gap: 6px; padding-top: 6px; }
-.rail-btn { width: 40px; height: 40px; border-radius: 12px; }
-.rail-indicator, .rail-btn[aria-current="page"] { width: 40px; height: 40px; border-radius: 12px; background: var(--glass-card-2); box-shadow: var(--glass-rim); }
-.rail-indicator { margin-left: -20px; }
-.sidebar { padding: 6px 12px 12px 6px; }
-.sidebar-head h2 { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
-.sidebar-search { height: 34px; border-radius: var(--r-control); background: var(--glass-card); box-shadow: var(--glass-rim-soft); }
-.sidebar-group { padding: 18px 12px 6px; }
-.list-row { border-radius: 12px; }
-.list-row:hover { background: var(--glass-card); }
-.list-row[aria-selected="true"], .list-row[aria-current="true"] { background: var(--glass-card-2); box-shadow: var(--glass-rim); }
-
-/* ---------- Title bar: glass pills ---------- */
-.search-pill, .search-pill:hover, button.presence, .titlebar .btn:not(.primary) {
-  border-radius: var(--r-control); background: var(--glass-card); box-shadow: var(--glass-rim-soft);
+.composer, .composer:focus-within, .dash-ask, .queue, .knowledge-ask, .memory-ask {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--surface-raised); box-shadow: var(--edge-specular), var(--drop-pane);
 }
-.search-pill:hover, button.presence:hover, .titlebar .btn:not(.primary):hover { background: var(--glass-card-2); box-shadow: var(--glass-rim); }
-.board-btn { border-radius: var(--r-control); }
+.composer, .composer:focus-within, .dash-ask { border-radius: 14px; }
+.composer:focus-within, .dash-ask:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5), inset 0 1px 0 rgb(var(--tint-rgb) / 0.1), var(--drop-pane); }
+.react-flow__handle { background: var(--surface-primary); }
 
-/* ---------- Buttons: glass, and the main one liquid metal ---------- */
+/* ---------- Secondary: rail and sidebar on the chrome; inspectors over the board ---------- */
+.sidebar { background: transparent; }
+.inspector, .inspector.glass, .side-panel, .side-panel.glass, .live-files.glass, .team-panel, .sheet.glass {
+  background: var(--surface-secondary); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; box-shadow: var(--edge-specular), var(--drop-float);
+}
+
+/* ---------- Floating: smoked frosted glass, a crisp specular edge ---------- */
+.palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass {
+  background: var(--glass-float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 0; box-shadow: var(--edge-specular), var(--drop-float);
+}
+.palette, .hermes-sheet { border-radius: var(--r-float); }
+.menu, .rail-menu, .palette-actions { border-radius: 12px; }
+.dock { border-radius: 22px; }
+.react-flow__controls, .seg-float { border-radius: 10px; }
+.palette-scrim { background: rgb(0 0 0 / 0.5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Whisper-thin hairlines inside menus and popovers. */
+.menu-sep, .pick-sep { height: 1px; margin: 4px 8px; background: var(--hairline-color); box-shadow: none; }
+.palette-input, .palette .sheet-head, .hermes-sheet header { border-bottom: 1px solid var(--hairline-color); box-shadow: none; }
+.palette-foot { border-top: 1px solid var(--hairline-color); box-shadow: none; }
+/* Things that may sit in a scrolling list never blur: tooltips, a dock label, an image's Save. */
+[data-tip]:hover::after, .dock-item .label, .made-save {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--glass-fallback); box-shadow: var(--edge-specular), 0 6px 18px -6px rgb(0 0 0 / 0.6);
+}
+/* Where blur is missing, floating and secondary surfaces turn solid, so text stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
+  .inspector, .side-panel, .live-files, .team-panel, .sheet.glass { background: var(--glass-fallback); }
+}
+
+/* ---------- Cards in the workspace: solid, a step up, a soft specular edge ---------- */
+.card, .settings-card, .lane, .catalog-card, .team-card, .doc-drop, .suggest-card, .start-card, .learn-agent, .widget, .kpi {
+  border: 0; border-radius: var(--r-card); background: var(--surface-raised); box-shadow: var(--edge-soft);
+}
+.task-card { border: 0; border-radius: 8px; background: var(--surface-raised-2); box-shadow: var(--edge-soft); }
+.catalog-card:hover, .team-card:hover, .task-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--surface-raised-2); box-shadow: var(--edge-specular); transform: none; }
+.task-card:hover { background: var(--surface-raised-3); }
+.settings-card { padding: 18px 20px 20px; }
+.settings-card-head h2 { font-size: 15px; letter-spacing: -0.012em; }
+.lane { background: var(--surface-reading); }
+.lane-head { padding: 12px 14px 8px; }
+
+/* ---------- Controls ---------- */
 .btn {
-  height: 32px; padding: 0 14px; border-radius: var(--r-control); font-weight: 600; letter-spacing: -0.01em;
-  background: var(--glass-card-2); box-shadow: var(--glass-rim);
-  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform var(--t) var(--spring-snappy), opacity var(--t-fast);
+  height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-control); font-weight: 550; letter-spacing: -0.006em;
+  background: rgb(var(--tint-rgb) / 0.075); box-shadow: var(--edge-soft); color: var(--text);
+  transition: transform var(--t) var(--spring-snappy), opacity var(--t-fast);
 }
-.btn:hover { background: var(--glass-card-3); box-shadow: var(--glass-rim-strong); }
-.btn:active { transform: scale(0.97); }
-.btn.sm { height: 28px; padding: 0 11px; border-radius: 9px; }
-.btn.lg { height: 38px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
-.btn.primary, .btn.light, .send {
-  background: var(--metal-bg); color: var(--metal-fg); box-shadow: var(--metal-edge);
+.btn:hover { background: rgb(var(--tint-rgb) / 0.11); box-shadow: var(--edge-specular); }
+.btn:active { transform: scale(0.97); background: rgb(var(--tint-rgb) / 0.14); }
+.btn.sm { height: 26px; padding: 0 10px; border-radius: 7px; }
+.btn.lg { height: 34px; padding: 0 16px; border-radius: 9px; }
+.btn.primary, .btn.light, .send { background: var(--metal-bg); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
+.btn.primary:hover, .btn.light:hover, .send:not(:disabled):hover { background: var(--metal-hover); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
+.btn.ghost { background: transparent; box-shadow: none; color: var(--text-2); }
+.btn.ghost:hover { background: var(--hover-fill); color: var(--text); box-shadow: none; }
+/* Disabled reads as disabled without colour: faded, flat, no hover, no press. */
+.btn:disabled, .btn.primary:disabled, .send:disabled, .icon-btn:disabled {
+  opacity: 0.42; transform: none; cursor: default; pointer-events: none;
+  background: rgb(var(--tint-rgb) / 0.06); color: var(--text-2); box-shadow: none;
 }
-.btn.primary:hover, .btn.light:hover, .send:hover { background: var(--metal-hover); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
-.btn.primary:disabled, .send:disabled { background: var(--glass-card-2); color: var(--text-4); box-shadow: var(--glass-rim-soft); }
-.btn.ghost { background: transparent; box-shadow: none; }
-.btn.ghost:hover { background: var(--glass-card); box-shadow: none; }
-.icon-btn { border-radius: 9px; }
-.icon-btn:hover { background: var(--glass-card-2); }
+.icon-btn { border-radius: 7px; transition: transform var(--t) var(--spring-snappy); }
+.icon-btn:hover { background: var(--hover-fill); color: var(--text); }
+.icon-btn:active { background: var(--press-fill); transform: scale(0.94); }
+.chip { height: 20px; padding: 0 7px; border-radius: 6px; background: rgb(var(--tint-rgb) / 0.07); }
+.kbd { border-radius: 4px; background: rgb(var(--tint-rgb) / 0.07); box-shadow: var(--edge-soft); }
 
-/* ---------- Fields: sunk into the glass ---------- */
-.field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row {
-  border-radius: var(--r-control); background: var(--glass-sunk); box-shadow: var(--glass-rim-soft);
+/* Fields: sunk, a soft edge; focus is the ring below. */
+.field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row, .sidebar-search, .search-pill {
+  border: 0; border-radius: var(--r-control); background: var(--sunk); box-shadow: var(--edge-soft);
 }
-.field input { height: 36px; }
-.field input:hover, .field textarea:hover, .field select:hover { background: var(--glass-sunk); box-shadow: var(--glass-rim); }
-.field input:focus, .field textarea:focus, .field select:focus, input.input:focus, .catalog-search:focus-within, .share-email-row:focus-within {
-  background: var(--glass-sunk); box-shadow: inset 0 0 0 1px var(--accent-line), 0 0 0 4px var(--accent-soft);
-}
-.field textarea { padding: 10px 12px; line-height: 1.5; }
-.field > span { margin-bottom: 2px; }
-.segmented { border-radius: var(--r-control); background: var(--glass-sunk); box-shadow: var(--glass-rim-soft); padding: 3px; }
-.segmented button { height: 28px; border-radius: 8px; }
-.segmented-thumb { border-radius: 8px; background: var(--glass-card-3); box-shadow: var(--glass-rim-strong), 0 2px 6px rgb(0 0 0 / 0.3); }
-.seg-float { border-radius: 12px; background: var(--glass-float); box-shadow: var(--glass-rim), var(--glass-drop); }
-.seg-float button { height: 30px; border-radius: 9px; }
-.seg-float button[aria-selected="true"] { background: var(--glass-card-3); box-shadow: var(--glass-rim-strong); }
-.chip { height: 22px; padding: 0 8px; border-radius: 7px; background: var(--glass-card-2); }
-.kbd { border-radius: 5px; background: var(--glass-card-2); box-shadow: var(--glass-rim-soft); }
+.field input:hover, .field textarea:hover, .field select:hover, .search-pill:hover { background: var(--sunk); box-shadow: var(--edge-specular); }
+.field input:focus, .field textarea:focus, .field select:focus, input.input:focus { background: var(--sunk); box-shadow: var(--edge-specular); }
 
-/* ---------- Cards: glass panes with a rim of light ---------- */
-.card, .settings-card, .lane, .catalog-card, .task-card, .team-card, .doc-drop, .suggest-card, .start-card, .learn-agent, .widget, .kpi {
-  border: 0; border-radius: var(--r-glass-card); background: var(--glass-card); box-shadow: var(--glass-rim);
-}
-.catalog-card:hover, .task-card:hover, .team-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--glass-card-2); box-shadow: var(--glass-rim-strong); transform: translateY(-1px); }
-.lane .task-card { background: var(--glass-card); }
-.lane { padding-bottom: 6px; }
-.lane-head { padding: 14px 16px 10px; }
-.settings-card { padding: 22px 24px 24px; }
-.settings-card-head { margin-bottom: 8px; }
-.settings-card-head h2 { font-size: 16px; letter-spacing: -0.015em; }
-.settings-row { min-height: 56px; }
-.doc-drop { padding: 26px 16px; }
-.doc-row { border-radius: 12px; }
-@supports (corner-shape: squircle) {
-  .card, .settings-card, .lane, .catalog-card, .task-card, .team-card { border-radius: 20px; }
-}
+/* Segmented controls and switches: the chosen one is lit, restrained. */
+.segmented { border-radius: var(--r-control); background: var(--sunk); box-shadow: var(--edge-soft); }
+.segmented-thumb { border-radius: 6px; background: var(--active-fill); box-shadow: var(--active-rim); transition: transform var(--t-spring) var(--spring-snappy); }
+.segmented button[aria-pressed="true"], .seg-float button[aria-selected="true"] { color: var(--text); font-weight: 600; }
+.seg-float button[aria-selected="true"] { background: var(--active-fill); box-shadow: var(--active-rim); }
 
-/* ---------- Home: room to breathe ---------- */
-.home-inner.hm { gap: 40px; padding-top: 12px; }
-.hm-hello h1 { font-size: 34px; letter-spacing: -0.035em; }
-.dash-ask, .composer, .composer:focus-within {
-  border-radius: 18px; background: var(--glass-float); box-shadow: var(--glass-rim), var(--glass-drop);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+/* ---------- States: hover, pressed, selected (a tint and a rim, so it reads without colour too) ---------- */
+.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button { transition: transform var(--t) var(--spring-snappy); }
+.list-row { border-radius: var(--r-control); }
+.list-row:hover, .palette-row:hover, .tree-row:hover, .home-row-main:hover, .doc-row:hover, .menu button:hover { background: var(--hover-fill); color: var(--text); }
+.list-row:active, .home-row-main:active, .doc-row:active { background: var(--press-fill); transform: none; }
+.list-row[aria-selected="true"], .list-row[aria-current="true"], .palette-row[aria-selected="true"], .tree-row[aria-selected="true"], .doc-row[aria-selected="true"] {
+  background: var(--active-fill); box-shadow: var(--active-rim);
 }
-.composer:focus-within, .dash-ask:focus-within { box-shadow: var(--glass-rim-strong), var(--glass-drop), 0 0 0 4px var(--accent-soft); }
-.home-row-main { border-radius: 12px; padding: 11px 12px; }
-.home-row-main:hover { background: var(--glass-card); }
-.roster-chip { background: var(--glass-card); box-shadow: var(--glass-rim-soft); }
-.roster-chip:hover { background: var(--glass-card-2); box-shadow: var(--glass-rim); }
+.pick-option.active { background: var(--active-fill); box-shadow: var(--active-rim); color: var(--text); }
+.pick-option.active .pick-text small { color: var(--text-2); opacity: 1; }
+/* The rail: monochrome glyphs; the current view is lit. */
+.rail-btn { width: 38px; height: 36px; border-radius: var(--r-control); transition: transform var(--t) var(--spring-snappy); }
+.rail-btn:hover { background: var(--hover-fill); }
+.rail-btn:active { transform: scale(0.92); }
+.rail-indicator, .rail-btn[aria-current="page"] { width: 38px; height: 36px; border-radius: var(--r-control); background: var(--active-fill); box-shadow: var(--active-rim); }
+.rail-indicator { margin-left: -19px; transition: transform var(--t-spring) var(--spring-smooth), opacity var(--t-fast); }
+.rail-btn[aria-current="page"] { color: var(--text); }
+.rail.has-indicator .rail-btn[aria-current="page"] { background: transparent; box-shadow: none; }
+/* Title-bar controls: quiet, on the chrome. */
+button.presence, .titlebar .btn:not(.primary) { background: rgb(var(--tint-rgb) / 0.06); box-shadow: var(--edge-soft); }
+button.presence:hover, .titlebar .btn:not(.primary):hover { background: rgb(var(--tint-rgb) / 0.1); box-shadow: var(--edge-specular); }
+
+/* Board blocks: solid raised tiles (no blur on the canvas); selected is a crisp violet ring, no halo. */
+.node { -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; background: var(--surface-raised); box-shadow: var(--edge-specular), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
+.react-flow__node:hover .node { box-shadow: inset 0 0 0 1px rgb(var(--tint-rgb) / 0.16), inset 0 1px 0 rgb(var(--tint-rgb) / 0.14), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
+.react-flow__node.selected .node { box-shadow: inset 0 0 0 1.5px rgb(var(--accent-rgb) / 0.85), inset 0 1px 0 rgb(var(--tint-rgb) / 0.12), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
+.node.running { box-shadow: inset 0 0 0 1.5px var(--run), 0 8px 24px -12px rgb(0 0 0 / 0.7); }
+
+/* Chat: the person's message is a raised bubble. */
+.msg.user .bubble { background: var(--surface-raised-2); box-shadow: var(--edge-soft); border: 0; }
+
+/* Home and counts. */
+.home-row-main { border-radius: var(--r-control); }
+.roster-chip { background: rgb(var(--tint-rgb) / 0.06); box-shadow: var(--edge-soft); }
+.roster-chip:hover { background: rgb(var(--tint-rgb) / 0.1); }
 .start-progress i { background: var(--ok); }
+.hm-count, .doctor-count.fail, .doctor-count.warn { color: var(--on-accent); }
 
-/* ---------- What floats: thicker glass, the same rim ---------- */
-.palette, .menu, .team-panel, .inspector, .inspector.glass, .side-panel, .side-panel.glass, .sheet.glass, .live-files.glass, .hermes-sheet, .dock {
-  background: var(--glass-float-thick); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim-strong), var(--glass-drop);
+/* ---------- Focus: a clear 2px ring in the accent (McBot's violet by default), keyboard only ---------- */
+:focus-visible,
+.btn:focus-visible, .icon-btn:focus-visible, .rail-btn:focus-visible, .pick-btn:focus-visible, .ability:focus-visible,
+.doc-drop:focus-visible, .switch:focus-visible, .island:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible {
+  outline: 2px solid var(--focus-ring); outline-offset: 2px;
 }
-.palette, .hermes-sheet { border-radius: 18px; }
-.menu { border-radius: 14px; }
-.palette-row, .pick-option { border-radius: 9px; }
-.palette-row[aria-selected="true"] { background: var(--glass-card-3); box-shadow: var(--glass-rim); }
-.dock { border-radius: 26px; background: var(--glass-float); }
-.react-flow__controls { border-radius: 12px; background: var(--glass-float); box-shadow: var(--glass-rim), var(--glass-drop); }
+.btn:focus-visible { box-shadow: var(--edge-soft); }
+.btn.primary:focus-visible, .btn.light:focus-visible { box-shadow: var(--metal-edge); }
+.rail-btn:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible { outline-offset: -2px; }
+.field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible, input.input:focus-visible,
+.composer textarea:focus-visible, .team-compose textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+/* The composer and the ask bar show focus on the whole box, not the bare textarea inside. */
+.composer textarea:focus-visible, .dash-ask input:focus-visible, .ask-bar input:focus-visible { outline: none; }
+.composer:has(textarea:focus-visible), .dash-ask:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* Board blocks: glass tiles on the canvas. */
-.node, .gnode { border-radius: 14px; background: var(--glass-float); box-shadow: var(--glass-rim), 0 10px 30px -12px rgb(0 0 0 / 0.7); }
+/* ---------- Motion: transform and opacity only (no blur, size or colour animations) ---------- */
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes panel-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes island-content { from { opacity: 0; transform: scale(0.94) translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes panel-out-left { to { opacity: 0; transform: translateX(-16px); } }
+@keyframes sheet-down-out { to { opacity: 0; transform: translateY(18px); } }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes panel-out { to { opacity: 0; transform: translateX(16px); } }
+@keyframes rail-pick { from { transform: scale(0.86); } to { transform: none; } }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@keyframes island-pulse { 50% { opacity: 0.6; } }
 
-/* Chat bubbles: the person's are glass. */
-.msg.user .bubble, .msg-user .bubble { background: var(--glass-card-3); box-shadow: var(--glass-rim); border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}

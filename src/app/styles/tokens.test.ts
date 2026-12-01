@@ -13,7 +13,7 @@ const names = (css: string) => new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(
 
 describe("design tokens", () => {
   it("give every accent its colour and channels", () => {
-    for (const a of ACCENTS.filter((x) => x !== "blue")) {
+    for (const a of ACCENTS.filter((x) => x !== "violet")) {
       expect(block(`:root[data-accent="${a}"]`), a).toContain("--accent-rgb");
       expect(block(`:root[data-accent="${a}"]`), a).toContain("--accent-text");
     }
