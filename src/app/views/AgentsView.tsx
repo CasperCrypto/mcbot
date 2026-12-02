@@ -141,7 +141,7 @@ export function AgentMessage({ run, events, name, onChoose, waitingFor }: { run:
   const made = madeMedia(events);
   const shots = screenCaptures(events);
   return (
-    <div className={`msg agent${failed ? " failed" : ""}`} data-testid="agent-message">
+    <div className={`msg agent${failed ? " failed" : ""}`} data-status={run.status} data-testid="agent-message">
       <div className="from"><AgentFace seed={run.profile} size={18} status={run.status} /><b>{name}</b></div>
       {tools.length > 0 && (
         <div className="steps">

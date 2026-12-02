@@ -14,9 +14,9 @@ describe("floating layers over a native page", () => {
     expect(layersOver(el(page), [el(box(140, 40, 240, 80))])).toBe(false);
   });
 
-  it("sees the island once it grows into the page, not while it rests in the title bar", () => {
-    expect(layersOver(el(page), [el(box(380, 0, 220, 30))])).toBe(false);
-    expect(layersOver(el(page), [el(box(200, 0, 600, 420))])).toBe(true);
+  it("sees a toast once it rises into the page, not while it sits below it", () => {
+    expect(layersOver(el(page), [el(box(380, 620, 220, 60))])).toBe(false);
+    expect(layersOver(el(page), [el(box(500, 520, 380, 120))])).toBe(true);
   });
 
   it("ignores closed (empty) layers and the page's own parts", () => {

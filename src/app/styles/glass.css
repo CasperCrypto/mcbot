@@ -402,12 +402,13 @@ input.input::placeholder { color: var(--text-4); }
 .doctor-ok { display: grid; justify-items: center; gap: 10px; padding: 34px 24px 40px; text-align: center; color: var(--text-2); }
 .doctor-ok svg { color: var(--ok-text); }
 
-/* The floating island window (shell `island`): flush with the top of the screen, black like the notch. */
-.pill-island { display: inline-flex; flex-direction: column; gap: 6px; min-width: 200px; max-width: 420px; padding: 4px 10px 8px; background: #000; color: #fff; font-size: 13px; user-select: none; animation: island-content 360ms var(--spring-smooth) both; }
+/* The floating pill window (shell `island`): a capsule a little below the top of the screen, never a notch. */
+.pill-island { display: inline-flex; flex-direction: column; gap: 6px; min-width: 200px; max-width: 420px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--pop-fallback); color: var(--text); box-shadow: var(--rim); font-size: 13px; user-select: none; animation: island-content 360ms var(--spring-smooth) both; }
+.pill-island.ask { border-radius: 16px; padding: 6px 8px 8px 12px; }
 .pill-row { display: flex; align-items: center; gap: 8px; height: 24px; cursor: pointer; }
 .pill-row b { font-weight: 600; flex: 1; min-width: 0; }
-.pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #0a84ff); margin: 0 7px; }
-.pill-count { padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-variant-numeric: tabular-nums; }
+.pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); margin: 0 7px; }
+.pill-count { padding: 0 6px; border-radius: 999px; background: rgb(var(--tint-rgb) / 0.16); font-variant-numeric: tabular-nums; }
 .pill-ask { display: flex; align-items: center; gap: 6px; }
 .pill-ask code { flex: 1; min-width: 0; opacity: 0.7; }
 .starters { justify-content: center; max-width: 560px; margin-top: 10px; }

@@ -183,12 +183,9 @@ fn build_island(app: &AppHandle<Wry>) -> tauri::Result<()> {
         .shadow(false)
         .focused(false)
         .visible(false);
-    // Windows can draw a see-through window, so the pill's bottom corners are round and it sits fused to the top edge.
-    // (macOS needs a private API for that: there it stays a black rectangle flush with the top.)
-    #[cfg(windows)]
+    // See-through, so the pill is a capsule floating a little below the top of the screen (never a notch).
+    // Tauri 2.12+ draws transparent windows on macOS without the private-API flag.
     let b = b.transparent(true).background_color(tauri::window::Color(0, 0, 0, 0));
-    #[cfg(not(windows))]
-    let b = b.background_color(tauri::window::Color(0, 0, 0, 255));
     b.build()?;
     Ok(())
 }
@@ -202,7 +199,8 @@ fn island_resize(app: AppHandle<Wry>, width: f64, height: f64) {
     if let Ok(Some(m)) = app.primary_monitor() {
         let scale = m.scale_factor();
         let x = m.position().x as f64 / scale + (m.size().width as f64 / scale - w) / 2.0;
-        let y = m.position().y as f64 / scale;
+        // A little below the top edge (on macOS, below the menu bar, where the system keeps windows anyway).
+        let y = m.position().y as f64 / scale + 8.0;
         let _ = pill.set_position(tauri::LogicalPosition::new(x, y));
     }
 }
@@ -361,7 +359,7 @@ fn new_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(18.0, 23.0))
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 24.0))
         .transparent(true)
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .effects(

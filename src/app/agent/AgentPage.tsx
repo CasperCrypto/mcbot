@@ -188,7 +188,8 @@ export function AgentPage({ agent, where, onClose }: { agent: AgentNode; where: 
           : <button className="ap-action" onClick={() => { app.setTab("graph"); app.select(agent.id); }} data-testid="agent-board"><Waypoints /><span>Board</span></button>}
         <button className="ap-action" onClick={openSkills} data-testid="open-skills"><GraduationCap /><span>Skills</span></button>
         <button className="ap-action" onClick={duplicate} data-testid="agent-duplicate"><Copy /><span>Duplicate</span></button>
-        <button className="ap-action danger" onClick={remove} onBlur={() => setConfirmDelete(false)} data-testid="agent-delete"><Trash2 /><span>{confirmDelete ? "Sure?" : "Delete"}</span></button>
+        <button className="ap-action danger" onClick={remove} onBlur={() => setConfirmDelete(false)} data-confirm={confirmDelete || undefined}
+          aria-label={confirmDelete ? "Sure? Delete" : "Delete"} data-tip={confirmDelete ? undefined : "Delete"} data-tip-side="bottom" data-testid="agent-delete"><Trash2 /><span>{confirmDelete ? "Sure?" : "Delete"}</span></button>
       </div>
 
       {issues.length > 0 && <Issues issues={issues} />}

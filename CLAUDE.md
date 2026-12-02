@@ -170,7 +170,7 @@ Change them additively; a breaking change bumps the version.
   so while a clarify step is open the engine reads `pending_controls` from the run's status (`Runner.watchQuestions`,
   `run.question` / `run.question.settled`) and `POST /api/runs/:id/reply` answers (a choice, a JSON array for several,
   text, or "" to skip; a guest may answer in their own run). `approvals/QuestionCard.tsx` in Chat, Home's "Needs you"
-  and the island; Hermes' typed-skip hint is dropped. Hermes' api_server default leaves out clarify, computer use and
+  and the Activity menu; Hermes' typed-skip hint is dropped. Hermes' api_server default leaves out clarify, computer use and
   speech, so compile always pins `platform_toolsets.api_server` to the board's abilities (`cli` only when chosen).
 - Computer use: the chat shows the agent's screen (`chat/screen.ts`: each `computer_use` capture's
   `screenshot_path`), live while it runs and as a step slider after; Stop takes it back.
@@ -325,7 +325,7 @@ Change them additively; a breaking change bumps the version.
   it; its own × removes it (never Backspace), its blocks stay. Right-click → Frame, or "Put in a
   frame" around a selection. The compiler never reads them; undo covers them.
 - Team chat lives in the board too (`messages`, optional in `mcbot.graph/v1`, keyed by id, last
-  500 kept): the faces in the title bar open the Team panel (`src/app/shell/TeamPanel.tsx`): who is
+  500 kept): the rail's Team button opens the Team panel (`src/app/shell/TeamPanel.tsx`): who is
   here and in which view, who joined and is away, and the chat. "@agent …" runs that agent and posts
   its answer (posted by the asker's window when the run ends). The compiler never reads messages.
   The demo shows two simulated teammates on its own board.
@@ -372,31 +372,34 @@ Change them additively; a breaking change bumps the version.
   paint; every window follows at once) and the **Size** (100–145%, **120% by default**: the owner
   found 100% too small; ⌘+ / ⌘−): the app window's own zoom (Tauri `setZoom`,
   `core:webview:allow-set-webview-zoom`; never a CSS zoom, which breaks React Flow), so the native
-  browser page is placed in zoomed units (`uiZoom`). **Native macOS, neutral** (owner's decision, v7, after "it looks AI-made";
-  `styles/liquid.css`, loaded last, tokens under "Native macOS"): the chrome is strictly neutral charcoal
-  (`#141416`, `#1C1C1F`, `#26262A`; text `#F4F4F5` and `#8E8E93`), no colour cast; colour comes only from the
-  desktop behind the window, the agents' faces, the kinds' tiles and the brands' marks, and the accent marks only
-  focus, switches and a selected block. On macOS the window is real glass: transparent with `windowEffects`
-  `liquidGlassRegular` (macOS 26) falling back to `hudWindow` (tauri.conf.json; `new_window` in `src-tauri/src/lib.rs`
-  the same); `main.tsx` sets `data-glass="native"` and the page paints `--window-glass` over it. Windows and Linux
-  stay plain charcoal (`--window-solid`; no acrylic, which lags while dragging). Elements are told apart by a step in
-  fill, never by a 1px outline: the workspace one step lighter than the chrome (`--pane`), fields, search, the
-  segmented track and the composer recessed (`--recessed` with `--recessed-shadow`), cards and buttons a step up
-  (`--elev-*`), a selected row or view a soft grey (`--select-fill`), hover a breath of grey. 1px edges only on what
-  floats (menus, popovers, dialogs, ⌘K, the inspector, the dock: `--pop`, `--pop-blur`, `--edge-pop`, hairlines
-  inside), denser on the native glass (`--pop-native`). An approval or question is a quiet block with a thin bar
-  on its left and the command recessed, never a tinted, outlined box; counts are quiet numbers, not coloured
-  badges. `backdrop-filter` only on what floats, never inside scrolling lists, cards or board blocks (tooltips are
-  solid for that reason); every blur has an `@supports not` fallback (`--pop-fallback`). Write
-  `-webkit-backdrop-filter` before `backdrop-filter`: with a `var()` value the minifier keeps only the last, and
-  Chromium (WebView2) needs the unprefixed one. Entrances use fill mode `backwards`, never `both`: an animation
-  kept in effect after it ends stops Chromium blurring inside that element. The chat needs no blur: its thread
-  scrolls between header and composer and fades out at both edges (a mask). **Compact, as a desktop tool:** 28px
-  buttons, 8px corners on controls and rows, 12 on cards and panes, 14 on floating windows, chips round; 13.5px to
-  read in lists, 12.5 secondary, 11.5 labels; the rail's glyphs crisp (stroke 2.1 at 18px), 2px apart. Focus is a
-  2px accent outline on `:focus-visible` (`--focus-ring`); hover, selected, pressed and disabled read apart without
-  colour. Primary and secondary text meet WCAG AA (`--text-3` is `#8e8e93`). Only transform and opacity animate
-  (the status pill's resize is the one exception), and reduced motion stops it all.
+  browser page is placed in zoomed units (`uiZoom`). **Smoked glass** (owner's decision, v8, "Raycast-grade cleanliness";
+  `styles/liquid.css`, loaded last, tokens under "Smoked glass"): one window of dark frosted glass
+  (`--window-glass`, rgba(24, 26, 36, 0.78)) and nothing inside it is a box. The rail, the sidebar and the page share
+  the glass and are told apart by space and 1px hairlines (`--divider`, rgba(255, 255, 255, 0.08)): `.main` has no
+  margin, corners or fill, only a hairline on its left when a sidebar sits beside it; groups (Settings cards, Home's
+  sections, the inspector's groups, kanban lanes) are flat, a hairline between them. On macOS the glass is real: the
+  main window is transparent with `windowEffects` `liquidGlassRegular` (macOS 26) falling back to `hudWindow`
+  (tauri.conf.json; `new_window` in `src-tauri/src/lib.rs` the same), `main.tsx` sets `data-glass="native"` and the
+  page paints `--window-glass-native` over it. Windows and Linux paint the same glass over a soft wallpaper of their
+  own (`--wallpaper`; no acrylic, which lags while dragging). What floats (menus, ⌘K and every sheet, the Activity menu,
+  toasts, the Team panel, the docked inspector) is a lighter pane of the same glass (`--pop`, `--pop-blur` 36px
+  saturate 180%, a 1px light rim and a top highlight `--rim`, a deep soft `--drop-float`), denser on the native glass
+  (`--pop-native`); inside it, sections are divided by hairlines and labels sit left of their values. Side panels
+  (the inspector, side panels) dock to the window's edge, full height. **Corners:** what floats 18 (`--r-pop`), menus
+  16 so their 10px rows sit concentric, rows, fields and buttons 10, small buttons 8, pills and counts round; the window
+  itself 20 where McBot draws it (the website). **Space** in steps of 4 (`--s-*`): rows 10–12 inside, sections 24
+  apart. **Type:** 14 to read, 13 secondary, 12 labels, titles 15 semibold. Fields and the composer are a soft fill
+  (`--field`), never outlined; the main button is liquid metal (`--metal-*`); counts are small grey numbers, never
+  coloured badges; an approval or a question in a thread is a quiet block with a thin bar on its left. The accent
+  (macOS blue by default) marks only focus, switches and a selected block. `backdrop-filter` only on what floats,
+  never inside scrolling lists, cards or board blocks (tooltips are solid for that reason); every blur has an
+  `@supports not` fallback (`--pop-fallback`). Write `-webkit-backdrop-filter` before `backdrop-filter`: with a
+  `var()` value the minifier keeps only the last, and Chromium (WebView2) needs the unprefixed one. Entrances use
+  fill mode `backwards`, never `both`: an animation kept in effect after it ends stops Chromium blurring inside
+  that element. The chat needs no blur: its thread scrolls between header and composer and fades out at both edges
+  (a mask). Hover, selected, pressed and disabled read apart without colour (`--hover-fill`, `--select-fill`,
+  `--press-fill`); focus is a 2px accent outline on `:focus-visible` (`--focus-ring`). Primary and secondary text
+  meet WCAG AA (`--text-3` is `#8f909c`). Only transform and opacity animate, and reduced motion stops it all.
   Hairlines only divide rows inside a group (`--divide`). State colours are muted (`--ok-rgb`, `--warn-rgb`, `--fail-rgb`), shown as a small dot or
   glyph, never a tinted block: chips are neutral with a dot, counts are the accent, progress is
   neutral. The main action is a light button (`.btn.primary`, the send button), not a saturated
@@ -411,12 +414,12 @@ Change them additively; a breaking change bumps the version.
   accent colours as `--accent-rgb` / `--accent` / `--accent-text`); components use tokens, not
   literals: overlays are `rgb(var(--tint-rgb) / a)`, state colours as text use `--*-text`
   (`styles/tokens.test.ts` fails on a literal colour). Fixed-colour surfaces are the exceptions:
-  the island, colour tiles, swatches, note paper. `src/app/styles/pro.css` (loaded last) is the
-  finish of every shared element (buttons, fields, chips, cards, tiles, nodes, dock, composer,
+  the floating pill, colour tiles, swatches, note paper. `src/app/styles/pro.css` is the
+  finish of every shared element (`styles/liquid.css`, loaded after it, sets the window and its glass) (buttons, fields, chips, cards, tiles, nodes, dock, composer,
   Home). Colour means identity (agents, node kinds) or state (running, ok, failed), flat: the accent is
   the person's (system blue by default); no gradients, glows or gradient text (the website has its own exceptions, below).
 - **Glass and springs** (`src/app/styles/glass.css`, before `pro.css`): whatever floats over content
-  (sheets, menus, the dock, the inspector) is frosted glass — `--mat-*` fill (the "Native macOS" pop), `--mat-blur`,
+  (sheets, menus, the dock, the inspector) is frosted glass — `--mat-*` fill (the "Smoked glass" pop), `--mat-blur`,
   a specular edge — never a gradient; board blocks and tooltips stay near-solid; the chat header and composer need no blur. The palette, menus and sheets
   (`--mat-regular`, `--mat-thick`) blur what lies behind past reading, so only its light comes through. Motion uses `--spring-snappy`
   (controls), `--spring-bouncy` (things that arrive) and `--spring-smooth` (things that move):
@@ -440,12 +443,13 @@ Change them additively; a breaking change bumps the version.
 - **Less text.** No explanatory paragraphs in the UI. Labels are short; detail
   lives in tooltips (`data-tip`). ⌘K shows a command's hint and action only on the row you are on; a chat answer's
   time, tokens, cost and rating show when you point at it (or once rated); a name is never repeated as an id
-  under it (the board's sidebar); Home has no date line and Tasks no "N open" (the lanes count). Empty states are one line plus one action (`Empty` in `ui.tsx` turns
+  under it (the board's sidebar); Home has no date line and Tasks no "N open" (the lanes count); one agent's chat
+  doesn't repeat its name over every answer (only while it works); a task lane has no coloured dot. Empty states are one line plus one action (`Empty` in `ui.tsx` turns
   any longer words into the title's tooltip); a Settings card's `sub` is its title's tooltip.
-- **Home** (`views/HomeView.tsx`) has one job: the ask field at the top (no greeting, no date, no onboarding
-  checklist), the team as a row of faces (a dot when one works, asks or is stuck; today's cloud spend at its end when
-  there is any), then only sections with something in them (Needs you, At work, Recent), and Up next beside the
-  pinned notes (an empty one shows only its +). A Needs-you row is one line and one action; why it needs you is its
+- **Home** (`views/HomeView.tsx`) has one job: the ask field at the top of a centred column (no greeting, no date, no
+  onboarding checklist, no row of agents: who works shows in At work and the Activity menu, today's spend in the
+  Activity menu), then only sections with something in them (Needs you, At work, Recent), then Up next and the pinned
+  notes (an empty one shows only its +), one after the other, a hairline between sections. A Needs-you row is one line and one action; why it needs you is its
   tooltip. What setup still lacks shows there too (no model, a missing key, the engine, nothing told about the
   business). No counters that repeat a section, no spend card, no empty notes.
 - **No two agents show the same name:** `freeDisplayName` (`graph/defaults.ts`) makes a second Writer
@@ -486,7 +490,7 @@ Change them additively; a breaking change bumps the version.
   these tools** (`toolsInclude`, and `toolsExclude` read from Hermes) compiles to `mcp_servers.<name>.tools.include`
   / `.exclude`: fewer tool definitions, fewer tokens per message (Hermes' code-mode-like `execute_code` covers only
   its built-in tools, not MCP ones).
-- **Board | Layers** (top left of the board, clear of the island): Board is the harness you draw; Layers is one
+- **Board | Layers** (top left of the board; Compile at its top right): Board is the harness you draw; Layers is one
   agent's harness you change in place. (A read-only map of Hermes was here once; the owner asked what it was for
   if nothing could be changed in it, and it went.)
 - **Undo** (`src/board/undo.ts`): Yjs' UndoManager over blocks, wires, notes and the board name
@@ -510,9 +514,9 @@ Change them additively; a breaking change bumps the version.
   to `body` because the view animates with a transform) adds a block where you clicked, or opens
   a block's actions: Open, Chat, Its files, Duplicate (⌘D, `duplicateNode`: new id, free name,
   no wires), Delete.
-- **Harness doctor** (`graph/doctor.ts`, pure and tested; `shell/DoctorSheet.tsx`): the stethoscope
-  in the title bar counts what is wrong (red: it won't run, yellow: runs badly or unseen) and its
-  sheet lists every finding with one fix: compile errors, agents without a model, unsaved keys of
+- **Harness doctor** (`graph/doctor.ts`, pure and tested; `shell/DoctorSheet.tsx`): the rail's
+  Activity button counts what stops the team (errors) and its menu lists the findings with their fix; the doctor's
+  sheet (from there and ⌘K) lists every finding with one fix: compile errors, agents without a model, unsaved keys of
   models and tools in use (a hosted tool's is an error, a local one's a warning; saved key names are
   asked again whenever a key is saved or removed, `onKeysChanged` in `lib/engine.ts`), silent local servers, chat apps nobody may message, blocks wired to no agent
   (Remove, undoable), unpriced cloud models, paid agents with no daily budget, two agents with the same
@@ -566,23 +570,23 @@ Change them additively; a breaking change bumps the version.
 - **Effects use block bodies.** `useEffect(() => { … })` — never a concise arrow:
   `scrollIntoView` returns a Promise in current Chromium, and an effect that
   returns a non-function crashes React on cleanup.
-- **Status pill** (`src/app/shell/Island.tsx`, still called the island in code): always in the middle of the title
-  bar, a quiet capsule like a native toolbar's activity view (never a notch hanging from the top edge). At rest it
-  says how things are ("3 agents ready"); it grows (spring, `--ease-island`) into the most
-  important thing now: an approval (answer inline), an agent at work with what it is doing (the tool
-  in use, `lib/runStep.ts`), a compile, a new team message, a notice. It opens only when the pointer
-  rests on it (240 ms) or on click / Enter — never because the pointer passes on its way to
-  something under it — and, opened by hovering, closes when the pointer leaves; by click, on Esc or
-  a click outside. Opened (600 px wide, scrolling rather than cutting off): what needs you, who works
-  on what, today's spend and runs, the next scheduled run, a field to ask any agent (queued while it
-  works, as in Chat), quick actions (Build a team, New agent, Compile, Invite, Team, Commands) and
-  the window's Minimize / Maximize (app only). One height (30px) for every title-bar control. It
-  also lists the last notices (`notices` in the store; Clear) and the doctor's findings with their
-  fix (`applyFix` in `shell/DoctorSheet.tsx`), so nothing it covers is lost.
+- **Activity and toasts** (`src/app/shell/Island.tsx`; there is no status pill in the title bar, owner's decision v8):
+  `ActivityButton` sits at the foot of the rail, a neutral count of what needs you (approvals, questions, the doctor's
+  errors); the glyph breathes while agents work. It opens the Activity menu, one glass sheet beside the rail whose
+  sections are divided by hairlines, labels left and values right: Needs you (an approval answered right there: Allow
+  once, For this chat, Deny; a question), At work (who, the tool in use `lib/runStep.ts`, time, Stop), Today (spent, runs,
+  each daily budget as a thin bar, what runs next), things to fix (`applyFix` in `shell/DoctorSheet.tsx`), the team
+  chat's last word, recent notices (`notices` in the store; Clear), then plain items (New agent, Build a team, Compile,
+  Check the harness, Invite). `Toasts` stack at the bottom right (above the board's dock): an approval with Allow once /
+  Deny (not while that agent's chat is open, where its card is), a question with Answer, a compile, a notice with its
+  action, a new team message; notices leave on their own.
 - **Rail** (`shell/Rail.tsx`): a few pinned views (default Home, Board, Chat, Tasks, Runs, Knowledge) and "…", a menu of every
   view with its shortcut and a pin toggle (pins kept per computer in localStorage); the view you are on shows even
-  when it is not pinned. The app opens on Chat. The title bar stays calm: Compile shows on the Board, or anywhere
-  when the agents' files are out of date or broken; the doctor appears only when it has findings; Share is an icon.
+  when it is not pinned; at its foot Activity, Team (the Team panel, with an unread count) and Settings. The app opens
+  on Chat. **The title bar holds the workspace and Search only** (owner's decision, v8): the window's controls, the
+  board's menu (switch, new, import, export), Demo or the host you joined, then Search ⌘K. Compile sits at the top
+  right of the Board (⌘S anywhere; a stale agent compiles quietly before a run); share is Invite in the Activity menu,
+  the Team panel and ⌘K.
 - **Messages just go:** a run refused as stale (409) compiles quietly and is sent again once (`runAgent`); only a
   compile that fails stops it, with its notice and "Fix".
 - **Command palette** (`shell/Palette.tsx`, `lib/rank.ts`): ranked like a launcher: fuzzy fit (loose letter
@@ -591,8 +595,7 @@ Change them additively; a breaking change bumps the version.
   last row; ⌘K / Ctrl+K on a row opens its actions (`Command.actions`); Tab on an "Ask…" row starts it.
 - **Frameless window:** on Windows and Linux the main window has no native frame (`src-tauri/tauri.windows.conf.json`,
   `tauri.linux.conf.json`, and `new_window`); the title bar is the frame (drag region, `WindowControls` for
-  minimize, maximize and close). macOS keeps its overlay title bar and traffic lights. The in-app status pill
-  sits in the title bar like any toolbar item. Every McBot window (and the Browser's page) turns
+  minimize, maximize and close). macOS keeps its overlay title bar and traffic lights. Every McBot window (and the Browser's page) turns
   off Tauri's own drag-drop handler (`dragDropEnabled: false` in all three window configs, `disable_drag_drop_handler`
   in `new_window` and `browser.rs`): Tauri's handler takes files dragged in from Finder or Explorer first, and the
   page would never see them as drops.
@@ -601,8 +604,8 @@ Change them additively; a breaking change bumps the version.
   front and an agent works or asks (or every window is hidden, so it is the way back). Click brings
   McBot forward, its arrow hides McBot's windows, Allow once / Deny answer an approval from anywhere.
   The `main` window owns the state and sends a summary by events; the pill holds no board, no keys.
-  Flush with the top edge of the screen: on Windows the window is transparent so the pill is round underneath;
-  on macOS it stays a black rectangle (transparency needs a private API).
+  A capsule of the same glass, 8px below the top of the screen (on macOS, below the menu bar), never a notch: its
+  window is transparent everywhere (Tauri 2.12+ draws transparent windows on macOS without the private-API flag).
 - **New agent** (`shell/NewAgentSheet.tsx`): 19 one-click starting cards in five groups (`agentSuggestions.ts`) fill
   name, purpose and soul, and name the Hermes library skills they start with; after the first compile those install
   one by one (`learnSkills` in `actions.ts`, `POST /api/skills/install`, host only). Starter teams (`graph/teams.ts`, 10)
@@ -691,7 +694,7 @@ Change them additively; a breaking change bumps the version.
   area (`src-tauri/src/browser.rs`, Tauri `unstable` feature, one `page-<window>` per window), so
   sites that refuse iframes still load; native views draw above HTML, so it steps aside (a quiet
   placeholder with the site's name) while a sheet or ⌘K is open or any floating layer overlaps it:
-  a picker's menu, a context menu, a dialog, the island once it grows (`lib/layers.ts`, found in the
+  a picker's menu, a context menu, a dialog, the Activity menu, a toast (`lib/layers.ts`, found in the
   DOM, nothing registers), and comes back on the page it was on, not the one it first opened. It is
   placed again after layout and motion settle (the view has no entry motion).
   "Open in your browser" hands a page to the system browser (opener plugin: https, and http on
@@ -750,13 +753,15 @@ MCBOT_E2E=1 npm test   also run the real end-to-end test on McBot's own Hermes
   background so the glass stays see-through); `site/main.js` moves its pupils (in the eye holes)
   toward the cursor and makes it blink; a poke makes it happy. The bots in the page's windows and
   the crew at the end use `site/foods.js`. Clean and flat like a Mac page: system font, black and
-  gray surfaces, white buttons; near-black cards with hairline borders, a floating nav, big tight
+  gray surfaces, white buttons; near-black cards with hairline borders, a floating nav (only the brand, GitHub and
+  Download), big tight
   type (Raycast-class finish, never its look or trade dress). Owner's rule: no gradients, glows,
-  dotted grids or status dots, with the exceptions of the owner's decisions v5 and v7 for a cinematic, neutral hero: a silver
+  dotted grids or status dots, with the exceptions of the owner's decisions v5, v7 and v8 for a cinematic, neutral hero: a silver
   horizon (`.horizon`, a bright near arc and a faint far one) behind the showcase window, which is up to 1320px wide
   and sits on a charcoal desktop with faint lines of light (`.horizon i`) as McBot does on a Mac: the window itself
-  is neutral charcoal glass, its content flat on it (nothing outlined inside), its status a quiet capsule in the
-  title bar, never a notch; buttons are pills, the main one white liquid metal; the nav is bare at the top and glass
+  is the app's smoked glass (20px corners, a 1px light rim and top highlight), laid out as the app is (title bar:
+  the workspace and Search only; the rail with Activity, Team and Settings at its foot; the chat flat beside the list,
+  a hairline between), never a notch; buttons are pills, the main one white liquid metal; the nav is bare at the top and glass
   once the page scrolls under it; the site's accent is macOS blue and appears only on focus and small marks. No gray boxes behind
   brand logos, and no scroll-jacking. The copy
   sells three reasons in plain words (no filler, no placeholder company names): yours (on your

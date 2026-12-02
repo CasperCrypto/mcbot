@@ -6,7 +6,6 @@ import type { RunEvent, RunSummary } from "../../contracts/run";
 import { compileBoard, openHermesSetup, runAgent, stopRun } from "../actions";
 import { engine, onKeysChanged } from "../lib/engine";
 import { ago, plainLine, usd } from "../lib/format";
-import { utcDay } from "../lib/series";
 import { useBoard } from "../state/board";
 import { useApp } from "../state/store";
 import { AgentFace, Segmented } from "../ui";
@@ -17,9 +16,8 @@ import { StickyNote } from "../notes/StickyNote";
 import { useTasks } from "./TasksView";
 import { ApprovalCard } from "../approvals/ApprovalCard";
 import { QuestionCard } from "../approvals/QuestionCard";
-import { agentsWithoutModel, chainOf, modelsOf } from "../lib/models";
+import { agentsWithoutModel, modelsOf } from "../lib/models";
 import { useModelHealth } from "../lib/useModelHealth";
-import { latestRunByAgent } from "../state/store";
 import { REMOTE } from "../lib/engine";
 import { Picker } from "../Picker";
 import { agentLabel, agentOptions } from "../lib/agentOptions";
@@ -83,20 +81,6 @@ function Ask({ agents }: { agents: AgentNode[] }) {
       <div className="ask-mode"><Segmented value={mode} onChange={setMode} options={[{ value: "ask", label: "Ask" }, { value: "task", label: "Task" }]} /></div>
       <button className="send" aria-label="Send" disabled={!text.trim() || busy} onClick={() => void send()}><ArrowUp size={16} /></button>
     </div>
-  );
-}
-
-/** One agent in the roster: face and name, a dot when it works, asks or is stuck; a click opens its chat. */
-function RosterChip({ agent, live, step, failed, asks, noModel }: { agent: AgentNode; live: boolean; step: string; failed: boolean; asks: boolean; noModel: boolean }) {
-  const state = asks ? "warn" : live ? "run" : noModel ? "warn" : failed ? "fail" : "idle";
-  const tip = asks ? "Asks before acting" : live ? step : noModel ? "No model yet" : failed ? "Last run failed" : agent.data.description || "Chat";
-  return (
-    <button className="roster-chip" data-state={state} onClick={() => useApp.getState().openChat(agent.id)} onContextMenu={(e) => { e.preventDefault(); useApp.getState().editAgent(agent.id); }}
-      data-tip={tip} data-testid="home-agent">
-      <AgentFace seed={agent.data.name} size={26} status={live ? "running" : failed ? "failed" : undefined} />
-      <span className="ellipsis">{agentLabel(agent)}</span>
-      {state !== "idle" && <i className="roster-dot" aria-hidden />}
-    </button>
   );
 }
 
@@ -326,11 +310,8 @@ export function HomeView() {
     ...(tasks ?? []).filter((t) => t.status === "done").slice(0, 6).map((t) => ({ key: t.id, at: t.completedAt ?? t.createdAt, profile: t.assignee ?? "task", title: t.title, sub: t.result ? plainLine(t.result) : "Done", open: () => app.showTask(t.id) })),
   ].sort((a, b) => b.at - a.at).slice(0, 6);
 
-  const today = cost?.byDay.find((d) => d.key === utcDay(Date.now()));
   const asking = list.filter((r) => r.approval || r.question);
   const needs = inbox.length + asking.length;
-  const latest = latestRunByAgent(runs);
-  const busyTask = (profile: string) => working.find((t) => t.assignee === profile);
 
   return (
     <section className="main flush-left">
@@ -348,28 +329,12 @@ export function HomeView() {
               </div>
             </section>
           ) : (
-            <>
-              <Ask agents={agents} />
-              <div className="roster" data-testid="home-roster">
-                {agents.map((a) => {
-                  const r = latest.get(a.id);
-                  const run = live.find((x) => x.agentNodeId === a.id);
-                  const task = busyTask(a.data.name);
-                  return (
-                    <RosterChip key={a.id} agent={a} live={!!run || !!task} step={run ? stepOf(events[run.runId]) : task ? task.title : ""}
-                      failed={r?.status === "failed"} asks={!!r?.approval || !!r?.question} noModel={chainOf(graph, a.id).length === 0} />
-                  );
-                })}
-                <button className="roster-chip add" onClick={() => app.setNewAgentOpen(true)} data-tip="New agent" aria-label="New agent" data-testid="home-tile-new"><Plus size={15} /></button>
-                {today && today.usd > 0 && <button className="roster-more num" onClick={() => app.setTab("cost")} data-tip="Spent today" data-testid="home-spend">{usd(today.usd)}</button>}
-                <button className="roster-more" onClick={() => app.setTab("graph")}>Board <ChevronRight size={12} /></button>
-              </div>
-            </>
+            <Ask agents={agents} />
           )}
 
           {needs > 0 && (
             <section className="hm-section" id="home-inbox" data-testid="home-inbox">
-              <div className="hm-head"><h2>Needs you</h2><span className="hm-count num">{needs}</span></div>
+              <div className="hm-head"><h2>Needs you</h2></div>
               {asking.map((r) => (
                 <div key={`ask-${r.runId}`} className="home-ask-row" data-testid="home-approval">
                   <div className="row" style={{ gap: 8, padding: "2px 2px 6px" }}>
@@ -438,12 +403,8 @@ export function HomeView() {
             </section>
           )}
 
-          {agents.length > 0 && (
-            <div className="hm-pair">
-              <Schedules agents={agents} />
-              <Notes />
-            </div>
-          )}
+          {agents.length > 0 && <Schedules agents={agents} />}
+          {agents.length > 0 && <Notes />}
         </div>
       </div>
     </section>

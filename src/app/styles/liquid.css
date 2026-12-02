@@ -1,249 +1,425 @@
 /*
- * Native macOS, neutral (loaded last; owner's decision, v7). Tokens: styles/tokens.css "Native macOS".
- *   The chrome is strictly neutral charcoal. Colour comes only from the desktop behind the window,
- *   the agents' faces, the kinds' tiles and the brands' marks; the accent (macOS blue by default)
- *   marks only focus, switches and a selected block.
- *   On macOS the window is real glass (html[data-glass="native"], set in main.tsx): the desktop shows
- *   through, blurred, under --window-glass. Everywhere else it is plain charcoal (--window-solid).
- *   Elements are told apart by a step in fill, never by a 1px outline: fields and the composer are
- *   recessed, cards and buttons a step up, a selected row a soft grey. 1px edges are only for what
- *   floats (menus, popovers, dialogs, ⌘K, the inspector, the dock).
- *   Compact, as a desktop tool is: 28px buttons, 8px corners on controls and rows.
- * Blur only on what floats, never inside scrolling lists, cards or board blocks.
- * Only transform and opacity animate.
+ * Smoked glass (loaded last; owner's decision, v8: "Raycast-grade cleanliness"). Tokens:
+ * styles/tokens.css "Smoked glass".
+ *
+ *   One window of dark frosted glass. Nothing inside it is a box: the rail, the sidebar and the
+ *   page share the glass and are told apart by space and 1px hairlines (--divider). On macOS the
+ *   glass is real (html[data-glass="native"], set in main.tsx): the desktop shows through, blurred.
+ *   Elsewhere the page paints the same glass over a soft wallpaper of its own.
+ *
+ *   What floats (menus, ⌘K, sheets, the Activity menu, toasts, the inspector) is a lighter pane of
+ *   the same glass: blurred, a 1px light rim and a top highlight, a deep soft shadow; inside it,
+ *   sections are divided by hairlines and labels sit left of their values.
+ *
+ *   The title bar holds the workspace and Search only. Corners: what floats 18 (menus 16, rows inside
+ *   them concentric at 10), rows, fields and buttons 10, small buttons 8, pills round. Space comes in
+ *   steps of 4 (--s-*): rows 10–12 inside, sections 24 apart.
+ *
+ * Blur only on what floats, never inside scrolling lists, cards or board blocks; every blur has a
+ * solid fallback. Only transform and opacity animate.
  */
 
-/* ---------- The window ---------- */
-.app { background: var(--window-solid); }
+/* ======================================================================
+   The window
+   ====================================================================== */
+.app { background: linear-gradient(var(--window-glass), var(--window-glass)), var(--wallpaper); background-attachment: fixed; }
 html[data-glass="native"], html[data-glass="native"] body, html[data-glass="native"] #root { background: transparent; }
-html[data-glass="native"] .app { background: var(--window-glass); }
+html[data-glass="native"] .app { background: var(--window-glass-native); }
 /* On the window's real glass a web blur may find nothing to blur, so what floats is denser there. */
 html[data-glass="native"] { --pop: var(--pop-native); --mat-thin: var(--pop-native); --mat-regular: var(--pop-native); --mat-thick: var(--pop-native); }
-.sidebar, .titlebar, .rail { background: transparent; }
+.titlebar, .rail, .sidebar, .main, .main.flush-left { background: transparent; }
 
-/* ---------- The workspace: one step lighter than the chrome, no edge ---------- */
-.main, .main.flush-left { border: 0; border-radius: var(--r-pane); background: var(--pane); box-shadow: none; }
-.main { margin: 0 6px 6px 0; }
-.main.flush-left { margin-left: 6px; }
+/* The page is not a card: it shares the glass, set off from the sidebar by one hairline. */
+.main, .main.flush-left { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.sidebar + .main { box-shadow: inset 1px 0 0 var(--divider); }
 .canvas, .files-layer, .code-terminal, .browser-page { background: transparent; }
-.react-flow__handle { background: var(--block); }
+.scroll-page { padding: var(--s-8) var(--s-8) 64px; }
+.view-head { height: 56px; padding: 0 var(--s-6); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--divider); }
+.view-head h1 { font-size: 15px; font-weight: 650; letter-spacing: -0.012em; }
 
-/* The chat: the thread scrolls between its header and its composer and fades out at both edges, so no text
-   ever passes under a bar and nothing here needs a blur. */
-.thread-head {
-  height: 48px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
-  border-bottom: 0; box-shadow: inset 0 -1px 0 var(--hairline-color);
+/* ======================================================================
+   Title bar: the workspace on the left, Search on the right
+   ====================================================================== */
+.titlebar { gap: var(--s-2); padding: 0 var(--s-3) 0 var(--s-5); }
+[data-shell="mac"] .titlebar { padding-left: 84px; }
+.board-btn { height: 30px; padding: 0 var(--s-2); border-radius: var(--r-control-sm); font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); background: transparent; }
+.board-btn:hover { background: var(--hover-fill); }
+.board-btn svg { color: var(--text-3); }
+.titlebar-chip { height: 20px; padding: 0 8px; font-size: 11.5px; font-weight: 550; color: var(--text-3); background: var(--elev-1); }
+.search-pill, .search-pill:hover {
+  width: 240px; min-width: 0; height: 30px; padding: 0 6px 0 10px; gap: var(--s-2); border: 0; border-radius: var(--r-control);
+  background: var(--field); box-shadow: none; color: var(--text-3); font-size: 13px; transform: none;
 }
-.thread-scroll {
-  top: 48px; padding-top: 24px; padding-bottom: 140px; scroll-padding-bottom: 140px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 130px), transparent calc(100% - 86px));
-  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 130px), transparent calc(100% - 86px));
-}
-/* Where you type is recessed into the window, no edge around it. */
-.composer, .composer:focus-within, .dash-ask {
-  border: 0; border-radius: 12px; background: var(--recessed); box-shadow: var(--recessed-shadow);
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.knowledge-ask, .memory-ask, .queue {
-  border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: var(--pop-fallback); box-shadow: var(--edge-pop), var(--drop-float);
-}
+.search-pill:hover { background: var(--field-focus); color: var(--text-2); }
+.search-pill .search-label { flex: 1; text-align: left; }
+.search-pill .kbd { background: transparent; box-shadow: none; color: var(--text-3); font-size: 11.5px; }
 
-/* ---------- What floats: charcoal glass, a crisp 1px edge, hairlines inside ---------- */
-.palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
-.inspector, .inspector.glass, .side-panel, .side-panel.glass, .live-files.glass, .team-panel, .sheet.glass {
+/* ======================================================================
+   Rail: views on top; Activity, Team and Settings at the foot
+   ====================================================================== */
+.rail { gap: 6px; padding: var(--s-2) 0 var(--s-4); }
+.rail-btn { width: 40px; height: 40px; border: 0; border-radius: var(--r-row); color: var(--text-3); background: transparent; box-shadow: none; transition: transform var(--t) var(--spring-snappy); }
+.rail-btn svg { width: 18px; height: 18px; stroke-width: 1.9; }
+.rail-btn:hover { background: var(--hover-fill); color: var(--text-2); }
+.rail-btn:active { transform: scale(0.92); }
+.rail-btn[aria-current="page"], .rail-btn[aria-pressed="true"], .rail-btn[aria-expanded="true"] { color: var(--text); }
+.rail-indicator, .rail-btn[aria-current="page"] { width: 40px; height: 40px; border-radius: var(--r-row); background: var(--select-fill); box-shadow: none; }
+.rail-indicator { margin-left: -20px; transition: transform var(--t-spring) var(--spring-smooth), opacity var(--t-fast); }
+.rail.has-indicator .rail-btn[aria-current="page"] { background: transparent; }
+.rail-btn[aria-pressed="true"], .rail-btn[aria-expanded="true"] { background: var(--select-fill); }
+.rail .rail-foot { gap: 6px; }
+/* Counts are quiet: a small grey number, never a coloured badge. */
+.rail-btn .badge, .rail-btn .badge.quiet { top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--text-2); color: var(--bg-window); font-size: 10px; font-weight: 700; box-shadow: none; }
+/* Agents at work: the Activity glyph breathes, nothing else moves. */
+.activity-btn[data-busy] svg { animation: breathe 1.8s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+/* ======================================================================
+   Sidebar: airy rows, a soft fill for the one you are on
+   ====================================================================== */
+.sidebar { width: var(--sidebar-w); padding: var(--s-2) var(--s-3) var(--s-3) var(--s-1); }
+.sidebar-head { height: 40px; padding: 0 var(--s-1) 0 var(--s-3); }
+.sidebar-head h2 { font-size: 15px; font-weight: 650; letter-spacing: -0.012em; }
+.sidebar-search { height: 34px; margin: var(--s-1) 0 var(--s-3); padding: 0 var(--s-3); gap: var(--s-2); border: 0; border-radius: var(--r-control); background: var(--field); box-shadow: none; color: var(--text-3); }
+.sidebar-search input::placeholder { color: var(--text-3); }
+.sidebar-scroll { gap: 2px; }
+.sidebar-group { padding: var(--s-5) var(--s-3) var(--s-2); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+.list-row { padding: 10px var(--s-3); gap: var(--s-3); border-radius: var(--r-row); }
+.list-row .title { font-size: 14px; font-weight: 550; letter-spacing: -0.008em; }
+.list-row .sub { font-size: 13px; color: var(--text-3); }
+.list-row .time { font-size: 12px; color: var(--text-3); }
+
+/* ======================================================================
+   What floats: one glass for menus, ⌘K, sheets, the Activity menu, toasts and side panels
+   ====================================================================== */
+.palette, .hermes-sheet, .menu, .rail-menu, .palette-actions, .status-menu, .toast, .team-panel, .drawing-sheet.glass,
+.inspector, .inspector.glass, .side-panel, .side-panel.glass, .live-files.glass, .sheet.glass, .dock, .seg-float, .react-flow__controls, .hermes-hint {
   border: 0; background: var(--pop); -webkit-backdrop-filter: var(--pop-blur); backdrop-filter: var(--pop-blur);
-  box-shadow: var(--edge-pop), var(--drop-float);
+  box-shadow: var(--rim), var(--drop-float);
 }
-.palette, .hermes-sheet, .inspector, .side-panel, .team-panel, .live-files.glass, .sheet.glass { border-radius: var(--r-pop); }
-.menu, .rail-menu, .palette-actions { border-radius: 10px; }
-.dock { border-radius: 20px; }
-.react-flow__controls, .seg-float { border-radius: 10px; }
-.palette-scrim { background: rgb(0 0 0 / 0.3); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.menu-sep, .pick-sep { height: 1px; margin: 4px 8px; background: var(--hairline-color); box-shadow: none; }
-.palette-input, .palette .sheet-head, .hermes-sheet header { border-bottom: 1px solid var(--hairline-color); box-shadow: none; }
-.palette-foot { border-top: 1px solid var(--hairline-color); box-shadow: none; background: transparent; }
-.inspector .card, .side-panel .card, .palette .card { background: var(--elev-1); box-shadow: none; }
-/* Tooltips, a dock label, an image's Save may sit in a scrolling list: solid, never blurred. */
-[data-tip]:hover::after, .dock-item .label, .made-save {
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: var(--pop-fallback); box-shadow: var(--edge-pop), 0 6px 18px rgb(0 0 0 / 0.45);
+/* Secondary text on lighter glass is a step lighter, so it keeps AA when a mid-tone shows through. */
+.palette, .menu, .rail-menu, .palette-actions, .status-menu, .toast, .team-panel, .inspector, .side-panel, .live-files, .sheet.glass, .drawing-sheet { --text-2: #c6c7d1; --text-3: #a3a4b1; }
+.palette, .hermes-sheet, .status-menu, .team-panel, .sheet.glass, .live-files.glass, .drawing-sheet.glass { border-radius: var(--r-pop); }
+.menu, .rail-menu, .palette-actions { border-radius: var(--r-menu); padding: 6px; }
+.menu button, .rail-menu-row > button[role="menuitem"], .pick-option { min-height: 32px; padding: 0 10px; border-radius: var(--r-row); }
+.menu hr, .menu-sep, .pick-sep { height: 1px; margin: 6px 4px; border: 0; background: var(--divider); box-shadow: none; }
+.palette-scrim { background: rgb(0 0 0 / 0.28); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Tooltips may sit over a scrolling list: solid, never blurred. */
+[data-tip]:hover::after {
+  -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: var(--r-control-sm);
+  background: var(--pop-fallback); color: var(--text); box-shadow: var(--rim), 0 8px 22px rgb(0 0 0 / 0.45);
 }
+.dock-item .label, .made-save { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--pop-fallback); box-shadow: var(--rim); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
-  .inspector, .side-panel, .live-files, .team-panel, .sheet.glass { background: var(--pop-fallback); }
+  .palette, .hermes-sheet, .menu, .rail-menu, .palette-actions, .status-menu, .toast, .team-panel, .drawing-sheet.glass,
+  .inspector, .side-panel, .live-files, .sheet.glass, .dock, .seg-float, .react-flow__controls, .hermes-hint { background: var(--pop-fallback); }
 }
 
-/* ---------- Content: a step in fill, no edges ---------- */
-.card, .settings-card, .catalog-card, .team-card, .doc-drop, .suggest-card, .learn-agent, .widget, .kpi {
-  border: 0; border-radius: var(--r-card); background: var(--elev-1); box-shadow: none;
-}
-.task-card { border: 0; border-radius: var(--r-row); background: var(--elev-2); box-shadow: none; }
-.catalog-card:hover, .team-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--elev-2); box-shadow: none; transform: none; }
-.task-card:hover { background: var(--elev-3); box-shadow: none; transform: none; }
-.lane, .start-card { background: transparent; box-shadow: none; }
-.msg.user .bubble { background: var(--elev-2); box-shadow: none; border: 0; }
-.roster-chip { background: var(--elev-1); box-shadow: none; }
-.roster-chip:hover { background: var(--elev-2); }
-.rich-code { background: var(--recessed); box-shadow: none; }
-.rich-code-inline { background: var(--elev-2); }
-.ap-list { background: transparent; box-shadow: none; border-radius: 0; }
-.ap-list > * + * { box-shadow: inset 0 1px 0 var(--hairline-color); }
-.ap-action { border-radius: 10px; background: var(--elev-1); box-shadow: none; color: var(--text-2); }
-.ap-action:hover { background: var(--elev-2); color: var(--text); }
-.ap-action.danger { color: var(--fail-text); }
-.chip, .chip.ok, .chip.fail, .chip.warn, .chip.run { background: var(--elev-2); box-shadow: none; }
-.kbd { background: var(--elev-2); box-shadow: none; }
-/* Counts are quiet numbers, not coloured badges. */
-.hm-count, .doctor-count.fail, .doctor-count.warn { background: var(--elev-2); color: var(--text-2); box-shadow: none; }
-/* Board blocks: solid tiles a step up from the canvas, a soft shadow; selected is a crisp ring in the accent. */
-.node { -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: 10px; background: var(--block); box-shadow: var(--drop-soft); }
-.react-flow__node:hover .node { background: var(--bg-hover); box-shadow: var(--drop-soft); }
-.react-flow__node.selected .node { box-shadow: 0 0 0 1.5px var(--accent), var(--drop-soft); }
-.node.running { box-shadow: 0 0 0 1.5px var(--run), var(--drop-soft); }
-.node.has-error { box-shadow: 0 0 0 1px rgb(var(--fail-rgb) / 0.6), var(--drop-soft); }
+/* ---------- ⌘K: one sheet; the search, the list, a footer; hairlines between ---------- */
+.palette { width: min(680px, calc(100vw - 32px)); top: 14vh; }
+.palette-input { height: 60px; padding: 0 var(--s-5); gap: var(--s-3); border-bottom: 1px solid var(--divider); box-shadow: none; }
+.palette-input input { font-size: 17px; font-weight: 450; letter-spacing: -0.01em; }
+.palette-input input::placeholder { color: var(--text-3); }
+.palette-list { padding: var(--s-2); max-height: min(440px, 56vh); }
+.palette-group { padding: var(--s-3) var(--s-3) 6px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--text-3); }
+.palette-row { height: 44px; padding: 0 var(--s-3); gap: var(--s-3); border-radius: var(--r-row); }
+.palette-row .tile, .palette-row[data-group] .tile { width: 22px; height: 22px; border-radius: 0; background: transparent; box-shadow: none; color: var(--text-2); }
+.palette-row .label { font-size: 14px; font-weight: 500; }
+.palette-row .hint { font-size: 13px; color: var(--text-3); }
+.palette-row .tag, .palette-row .keys { color: var(--text-3); font-size: 12.5px; }
+.palette-row .hint, .palette-row .tag { opacity: 0; transition: opacity var(--t-fast); }
+.palette-row[aria-selected="true"] .hint, .palette-row[aria-selected="true"] .tag { opacity: 1; }
+.palette-foot { height: 44px; padding: 0 var(--s-4); gap: var(--s-4); border-top: 1px solid var(--divider); box-shadow: none; background: transparent; font-size: 12.5px; color: var(--text-3); }
+.palette-foot .kbd { background: var(--elev-2); box-shadow: none; }
+.palette-brand .dot { background: var(--text-3); }
+.hermes-sheet header, .palette .sheet-head { padding: var(--s-5) var(--s-6) var(--s-4); border-bottom: 1px solid var(--divider); box-shadow: none; }
+.hermes-mark { background: transparent; box-shadow: none; }
 
-/* An agent asks before acting (approvals/ApprovalCard.tsx): a quiet block with a thin bar on its left,
-   the command recessed; never a tinted, outlined box. */
-.approval, .approval.question {
-  border: 0; border-radius: 10px; padding: 10px 12px 12px 14px; background: var(--elev-1);
-  box-shadow: inset 2px 0 0 rgb(var(--warn-rgb) / 0.8);
-}
-.approval.question { box-shadow: inset 2px 0 0 rgb(var(--accent-rgb) / 0.8); }
-.approval-head, .approval.question .approval-head { color: var(--text-2); }
-.approval-head svg { color: var(--warn); }
-.approval.question .approval-head svg { color: var(--accent-text); }
-.approval-cmd { background: var(--recessed); box-shadow: none; border: 0; }
+/* ---------- The Activity menu (Island.tsx): sections, hairlines, labels left and values right ---------- */
+.status-menu { position: fixed; z-index: 85; width: 380px; max-width: calc(100vw - 96px); overflow-y: auto; overscroll-behavior: contain; padding: 6px 0; animation: menu-up var(--t) var(--spring-snappy) both; transform-origin: 0 100%; }
+@keyframes menu-up { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+.sm-sec { display: grid; gap: 2px; padding: var(--s-3) var(--s-4); }
+.sm-sec + .sm-sec { box-shadow: inset 0 1px 0 var(--divider); }
+.sm-title { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.sm-row { display: flex; align-items: center; gap: 10px; min-height: 30px; min-width: 0; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; }
+button.sm-row { border-radius: var(--r-control-sm); cursor: pointer; }
+.sm-label { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.sm-label.link, button.sm-row { cursor: pointer; }
+.sm-label.link:hover b, button.sm-row:hover b { text-decoration: underline; text-underline-offset: 2px; }
+.sm-label b, .sm-line b { font-weight: 600; flex: none; }
+.sm-dim { color: var(--text-3); min-width: 0; }
+.sm-value { flex: none; max-width: 60%; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sm-link { flex: none; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sm-link:hover { background: var(--hover-fill); color: var(--text); }
+.sm-ok { color: var(--ok-text); flex: none; }
+.sm-fail { color: var(--fail-text); flex: none; }
+.sm-meter { display: grid; gap: 4px; padding-bottom: 6px; }
+.sm-bar { display: block; height: 4px; border-radius: 999px; background: var(--elev-2); overflow: hidden; }
+.sm-bar i { display: block; height: 100%; border-radius: 999px; background: var(--text-2); }
+.sm-meter[data-state="warn"] .sm-bar i { background: var(--warn); }
+.sm-meter[data-state="over"] .sm-bar i { background: var(--fail); }
+.sm-ask { display: grid; gap: var(--s-2); padding: 6px 0 10px; }
+.sm-line { display: flex; align-items: center; gap: var(--s-2); min-width: 0; font-size: 13.5px; }
+.sm-cmd { display: block; padding: var(--s-2) 10px; border-radius: var(--r-control-sm); background: rgb(0 0 0 / 0.28); font: 12.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; max-height: 88px; overflow: auto; }
+.sm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sm-items { gap: 0; padding: 6px; }
+.sm-item { display: flex; align-items: center; gap: var(--s-2); width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-row); background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.sm-item:hover { background: var(--hover-fill); }
+.sm-item .kbd { background: transparent; box-shadow: none; color: var(--text-3); }
 
-/* ---------- Controls ---------- */
+/* ---------- Toasts (Island.tsx): bottom right, one glass pane each ---------- */
+.toasts { position: fixed; z-index: 88; right: var(--s-4); bottom: var(--s-4); display: grid; gap: var(--s-2); width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+.toast { display: grid; gap: 10px; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: 14px; pointer-events: auto; animation: toast-in var(--t-spring) var(--spring-snappy) both; text-align: left; color: var(--text); font: inherit; }
+button.toast { cursor: pointer; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.toast-line { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13.5px; }
+.toast-text { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.toast-text.link { cursor: pointer; }
+.toast-text b { font-weight: 600; }
+.toast-ok { color: var(--ok-text); flex: none; }
+.toast-fail { color: var(--fail-text); flex: none; }
+.toast-warn { color: var(--warn-text); flex: none; }
+.toast-cmd { display: block; padding: var(--s-2) 10px; border-radius: var(--r-control-sm); background: rgb(0 0 0 / 0.28); font: 12.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; max-height: 72px; overflow: auto; }
+.toast-actions { display: flex; gap: 6px; }
+.toast-close { margin: -4px -4px -4px 0; color: var(--text-3); }
+/* On the board the dock owns the bottom edge: toasts rise above it. */
+.app:has(.dock-wrap) .toasts { bottom: 104px; }
+
+/* ---------- Side panels dock to the window's edge: full height, a hairline, no card ---------- */
+.inspector, .inspector.glass, .side-panel, .side-panel.glass { top: 0; right: 0; bottom: 0; border-radius: 0; box-shadow: inset 1px 0 0 var(--divider), -24px 0 60px rgb(0 0 0 / 0.25); }
+.inspector { width: var(--inspector-w); }
+.team-panel { top: calc(var(--titlebar-h) + 6px); right: var(--s-2); bottom: var(--s-2); width: 380px; }
+.side-panel-head, .inspector-head { padding: var(--s-5) var(--s-5) var(--s-4); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--divider); }
+.side-panel-body, .inspector-body { padding: var(--s-5); }
+.team-head { padding: var(--s-4) var(--s-4) var(--s-3); box-shadow: inset 0 -1px 0 var(--divider); }
+
+/* ======================================================================
+   Controls
+   ====================================================================== */
 .btn {
-  height: 28px; padding: 0 11px; border: 0; border-radius: var(--r-control); font-size: 13px; font-weight: 550; letter-spacing: -0.006em;
+  height: 32px; padding: 0 14px; gap: 6px; border: 0; border-radius: var(--r-control); font-size: 13.5px; font-weight: 550; letter-spacing: -0.006em;
   background: var(--elev-2); box-shadow: none; color: var(--text);
   transition: transform var(--t) var(--spring-snappy), opacity var(--t-fast);
 }
 .btn:hover { background: var(--elev-3); box-shadow: none; }
 .btn:active { transform: scale(0.97); background: var(--press-fill); }
-.btn.sm { height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12.5px; }
-.btn.lg { height: 32px; padding: 0 14px; }
+.btn.sm { height: 28px; padding: 0 10px; border-radius: var(--r-control-sm); font-size: 12.5px; }
+.btn.lg { height: 38px; padding: 0 var(--s-4); border-radius: var(--r-control); font-size: 14px; }
 .btn.primary, .btn.light, .send { background: var(--metal-bg); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
 .btn.primary:hover, .btn.light:hover, .send:not(:disabled):hover { background: var(--metal-hover); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
 .btn.ghost { background: transparent; box-shadow: none; color: var(--text-2); }
 .btn.ghost:hover { background: var(--hover-fill); color: var(--text); }
+.btn.danger { color: var(--fail-text); }
 .btn:disabled, .btn.primary:disabled, .send:disabled, .icon-btn:disabled {
-  opacity: 0.4; transform: none; cursor: default; pointer-events: none;
-  background: var(--elev-1); color: var(--text-2); box-shadow: none;
+  opacity: 0.4; transform: none; cursor: default; pointer-events: none; background: var(--elev-1); color: var(--text-2); box-shadow: none;
 }
-.icon-btn { border-radius: 7px; transition: transform var(--t) var(--spring-snappy); }
+.btn-count { background: rgb(0 0 0 / 0.12); }
+.icon-btn { border-radius: var(--r-control-sm); color: var(--text-3); transition: transform var(--t) var(--spring-snappy); }
 .icon-btn:hover { background: var(--hover-fill); color: var(--text); }
 .icon-btn:active { background: var(--press-fill); transform: scale(0.94); }
-.chip { height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 550; }
-.kbd { border-radius: 4px; padding: 0 5px; }
-/* Fields, search and the segmented track are recessed; nothing is outlined. */
-.field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row, .sidebar-search, .search-pill, .search-pill:hover {
-  border: 0; border-radius: var(--r-control); background: var(--recessed); box-shadow: var(--recessed-shadow);
+.chip, .chip.ok, .chip.fail, .chip.warn, .chip.run { height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 550; background: var(--elev-2); box-shadow: none; }
+.kbd { border-radius: 5px; padding: 0 5px; background: var(--elev-2); box-shadow: none; color: var(--text-3); }
+/* Fields: a soft fill, no outline; keyboard focus is the ring below. */
+.field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row, .question-reply input, .schedule-form input, .schedule-form textarea {
+  border: 0; border-radius: var(--r-control); background: var(--field); box-shadow: none;
 }
-.field input { height: 30px; }
-.field input:hover, .field textarea:hover, .field select:hover, .field input:focus, .field textarea:focus, .field select:focus, input.input:focus {
-  background: var(--recessed); box-shadow: var(--recessed-shadow);
-}
-.segmented { border: 0; border-radius: var(--r-control); background: var(--recessed); box-shadow: var(--recessed-shadow); }
-.segmented-thumb { border-radius: 6px; background: var(--elev-3); box-shadow: 0 1px 2px rgb(0 0 0 / 0.35); transition: transform var(--t-spring) var(--spring-snappy); }
+.field input { height: 36px; padding: 0 var(--s-3); }
+.field textarea { padding: 10px var(--s-3); line-height: 1.5; }
+.field input:hover, .field textarea:hover, .field select:hover { background: var(--field-focus); box-shadow: none; }
+.field input:focus, .field textarea:focus, .field select:focus, input.input:focus { background: var(--field-focus); box-shadow: none; }
+.field > span { color: var(--text-3); font-size: 12px; font-weight: 550; }
+.segmented { border: 0; padding: 2px; border-radius: var(--r-control); background: var(--field); box-shadow: none; }
+.segmented button { border-radius: var(--r-control-sm); }
+.segmented-thumb { border-radius: var(--r-control-sm); background: var(--elev-3); box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform var(--t-spring) var(--spring-snappy); }
 .segmented button[aria-pressed="true"], .seg-float button[aria-selected="true"] { color: var(--text); }
 .seg-float button[aria-selected="true"] { background: var(--select-fill); box-shadow: none; }
-button.presence, .titlebar .btn:not(.primary) { background: var(--elev-1); box-shadow: none; }
-button.presence:hover, .titlebar .btn:not(.primary):hover { background: var(--elev-2); box-shadow: none; }
+.pick-btn { border-radius: var(--r-control); box-shadow: none; }
+.switch[aria-checked="true"] { background: var(--accent); }
 
-/* ---------- States: hover a breath of grey, selected a soft grey, pressed a little more ---------- */
-.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button { border-radius: var(--r-row); transition: transform var(--t) var(--spring-snappy); }
-.list-row:hover, .palette-row:hover, .tree-row:hover, .home-row-main:hover, .doc-row:hover, .menu button:hover { background: var(--hover-fill); color: var(--text); }
+/* ---------- States: hover a breath of white, selected a soft fill, pressed a little more ---------- */
+.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button { transition: transform var(--t) var(--spring-snappy); }
+.list-row:hover, .palette-row:hover, .tree-row:hover, .home-row-main:hover, .doc-row:hover, .menu button:hover, .rail-menu-row > button:hover { background: var(--hover-fill); color: var(--text); }
 .list-row:active, .home-row-main:active, .doc-row:active { background: var(--press-fill); transform: none; }
-.list-row[aria-selected="true"], .list-row[aria-current="true"], .palette-row[aria-selected="true"], .tree-row[aria-selected="true"], .doc-row[aria-selected="true"],
-.pick-option.active {
+.list-row[aria-selected="true"], .list-row[aria-current="true"], .palette-row[aria-selected="true"], .tree-row[aria-selected="true"], .doc-row[aria-selected="true"], .pick-option.active, .rail-menu-row > button[aria-current="page"] {
   background: var(--select-fill); box-shadow: none; color: var(--text);
 }
 .pick-option.active .pick-text small { color: var(--text-2); opacity: 1; }
 
-/* ---------- The rail: crisp glyphs, close together, the current view a soft grey ---------- */
-.rail { gap: 2px; padding-top: 4px; }
-.rail-btn { width: 36px; height: 34px; border-radius: var(--r-row); color: var(--text-3); transition: transform var(--t) var(--spring-snappy); }
-.rail-btn svg { width: 18px; height: 18px; stroke-width: 2.1; }
-.rail-btn:hover { background: var(--hover-fill); color: var(--text-2); }
-.rail-btn:active { transform: scale(0.92); }
-.rail-indicator, .rail-btn[aria-current="page"] { width: 36px; height: 34px; border-radius: var(--r-row); background: var(--select-fill); box-shadow: none; }
-.rail-indicator { margin-left: -18px; transition: transform var(--t-spring) var(--spring-smooth), opacity var(--t-fast); }
-.rail-btn[aria-current="page"] { color: var(--text); }
-.rail.has-indicator .rail-btn[aria-current="page"] { background: transparent; box-shadow: none; }
-.rail-btn .badge { background: var(--text-2); color: var(--window-solid); box-shadow: 0 0 0 2px var(--window-solid); }
-.titlebar svg { stroke-width: 2; }
+/* ======================================================================
+   Content: flat, grouped by space and hairlines, never boxed
+   ====================================================================== */
+.card, .settings-card, .widget, .kpi, .learn-agent, .start-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.settings-card { padding: 0 0 var(--s-6); }
+.settings-card + .settings-card { padding-top: var(--s-6); box-shadow: inset 0 1px 0 var(--divider); }
+.settings-card-head { margin-bottom: var(--s-3); }
+.settings-card-head h2 { font-size: 15px; font-weight: 650; letter-spacing: -0.012em; }
+.settings-row { min-height: 52px; }
+.catalog-card, .team-card, .suggest-card, .doc-drop { border: 0; border-radius: var(--r-card); background: var(--elev-1); box-shadow: none; }
+.catalog-card:hover, .team-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--elev-2); box-shadow: none; transform: none; }
+.task-card { border: 0; border-radius: var(--r-card); padding: var(--s-3); background: var(--elev-1); box-shadow: none; }
+.task-card:hover { background: var(--elev-2); box-shadow: none; transform: none; }
+.lane { border: 0; background: transparent; box-shadow: none; }
+.lane-head { padding: var(--s-3) var(--s-2) var(--s-2); font-size: 13px; font-weight: 600; }
+/* A lane's title says its state: no coloured dot beside it. */
+.lane-head span:first-child::before { display: none; }
+.rich-code { background: rgb(0 0 0 / 0.26); box-shadow: none; border-radius: var(--r-control); }
+.rich-code-inline { background: var(--elev-2); }
+.rich-table { box-shadow: none; }
+.hm-count, .doctor-count.fail, .doctor-count.warn { background: var(--elev-2); color: var(--text-2); box-shadow: none; }
 
-/* ---------- The status pill (Island.tsx): a quiet capsule centred in the title bar, as a native toolbar's
-   activity view; it opens into a popover below. Never a notch hanging from the top edge. ---------- */
-.island-slot { top: 8px; }
-.island {
-  border-radius: 8px; background: var(--elev-1); color: var(--text-2); box-shadow: none; transform-origin: top center;
+/* An approval or a question in a thread: a quiet block, a thin bar on its left, the command recessed. */
+.approval, .approval.question { border: 0; border-radius: var(--r-card); padding: var(--s-3) var(--s-4) var(--s-4); background: var(--elev-1); box-shadow: inset 2px 0 0 rgb(var(--warn-rgb) / 0.75); }
+.approval.question { box-shadow: inset 2px 0 0 rgb(var(--accent-rgb) / 0.75); }
+.approval-head, .approval.question .approval-head { color: var(--text-2); }
+.approval-head svg { color: var(--warn-text); }
+.approval.question .approval-head svg { color: var(--accent-text); }
+.approval-cmd { border: 0; background: rgb(0 0 0 / 0.26); box-shadow: none; }
+
+/* ======================================================================
+   Home: the ask bar, then sections of plain rows
+   ====================================================================== */
+.home-inner.hm { max-width: 680px; gap: 0; padding-top: 56px; grid-template-columns: minmax(0, 1fr); }
+.composer.dash-ask { margin: 0 0 var(--s-6); }
+.hm-section { gap: 2px; padding: var(--s-6) 0 var(--s-4); grid-template-columns: minmax(0, 1fr); }
+.hm-section + .hm-section, .home-start + .hm-section { box-shadow: inset 0 1px 0 var(--divider); }
+.dash-ask + .hm-section { box-shadow: none; padding-top: var(--s-2); }
+.hm-head { min-height: 28px; padding: 0 var(--s-3) var(--s-2); }
+.hm-head h2 { font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--text-3); }
+.home-row { padding: 0; gap: var(--s-2); }
+.home-row-main { gap: 14px; padding: 10px var(--s-3); border-radius: var(--r-row); }
+.home-row .title { font-size: 14px; font-weight: 550; letter-spacing: -0.008em; }
+.home-row .sub { font-size: 13px; color: var(--text-3); }
+.home-row .faint.num { color: var(--text-3); font-size: 12.5px; }
+.home-row .tile.sm { width: 28px; height: 28px; border-radius: 8px; background: var(--elev-2); box-shadow: none; color: var(--text-2); }
+/* A row's action is a word, not a box, until the pointer is on it. */
+.need-row .btn, .home-row > .btn { background: transparent; color: var(--text-2); font-weight: 550; }
+.need-row .btn:hover, .home-row > .btn:hover { background: var(--hover-fill); color: var(--text); }
+.need-row .btn svg { display: none; }
+.home-ask-row { padding: var(--s-2) var(--s-3) var(--s-3); }
+.home-start { gap: var(--s-4); padding: var(--s-6) 0; background: transparent; box-shadow: none; }
+.home-start h2 { font-size: 20px; }
+.hm-notes { padding: var(--s-1) var(--s-3) 0; }
+.schedule-form { padding: var(--s-1) var(--s-3) var(--s-3); }
+
+/* The ask bar (Home) and the composer (Chat): a soft field, no outline, the send button round. */
+.composer, .composer:focus-within, .dash-ask {
+  border: 0; border-radius: 14px; background: var(--field); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.island:not(.open):hover { transform: none; background: var(--elev-2); color: var(--text); box-shadow: none; }
-.island.open {
-  border-radius: var(--r-pop); background: var(--pop); color: var(--text);
-  -webkit-backdrop-filter: var(--pop-blur); backdrop-filter: var(--pop-blur); box-shadow: var(--edge-pop), var(--drop-float);
+.composer:focus-within { background: var(--field-focus); }
+.composer { padding: 8px 8px 8px var(--s-4); gap: var(--s-2); }
+.composer.dash-ask { padding: 8px; min-height: 56px; align-items: center; gap: var(--s-2); }
+.dash-ask textarea { padding: 7px 0; font-size: 15px; }
+.dash-ask .pick-btn.ask-picker { height: 36px; padding: 0 10px 0 6px; border-radius: var(--r-control); background: transparent; box-shadow: none; }
+.dash-ask .pick-btn.ask-picker:hover, .dash-ask .pick-btn.ask-picker[aria-expanded="true"] { background: var(--hover-fill); }
+.send { width: 34px; height: 34px; border-radius: 999px; }
+.knowledge-ask, .memory-ask, .queue {
+  border: 0; border-radius: 14px; -webkit-backdrop-filter: var(--pop-blur); backdrop-filter: var(--pop-blur);
+  background: var(--pop); box-shadow: var(--rim), var(--drop-float);
 }
-.island-bar { font-size: 13px; }
-.island .time { color: var(--text-2); }
-.island-dot { width: 6px; height: 6px; background: var(--text-4); }
-.island-dot.ok { background: rgb(var(--ok-rgb) / 0.8); }
-.island-dot.warn { background: rgb(var(--warn-rgb) / 0.85); }
-.island-mark { width: 6px; height: 6px; }
-.island-sec, .island-quick button, .island-face { background: var(--elev-1); box-shadow: none; }
-button.island-sec:hover, .island-quick button:hover, .island-face:hover { background: var(--elev-2); transform: none; }
-.island-sec.ask { background: var(--elev-1); box-shadow: inset 2px 0 0 rgb(var(--warn-rgb) / 0.8); }
-.island-label { font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-3); }
-.island-ask { background: var(--recessed); box-shadow: var(--recessed-shadow); }
-.island-cmd { background: var(--recessed); }
-.island-icon { background: var(--elev-1); }
 
-/* ---------- Type: 13.5 to read in lists, 12.5 secondary, 11.5 labels, titles semibold ---------- */
-.app { font-size: 13.5px; }
-.list-row .title, .home-row .title { font-size: 13.5px; font-weight: 550; letter-spacing: -0.006em; }
-.list-row .sub, .home-row .sub { font-size: 12.5px; color: var(--text-3); }
-.list-row .time { font-size: 11.5px; color: var(--text-3); }
-.sidebar-head h2 { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
-.sidebar-group, .section-label, .palette-group, .knowledge-h { font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
-.view-head h1, .hm-head h2, .settings-card-head h2, .lane-head { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+/* ======================================================================
+   Chat: a wide, quiet reading column
+   ====================================================================== */
+.thread-head {
+  height: 56px; padding: 0 var(--s-6); gap: var(--s-3); background: transparent; border-bottom: 0;
+  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 -1px 0 var(--divider);
+}
+.thread-head .name { font-size: 15px; font-weight: 650; letter-spacing: -0.012em; }
+.model-chip { height: 24px; padding: 0 10px 0 6px; border-radius: 999px; background: var(--elev-1); box-shadow: none; color: var(--text-2); }
+/* The thread fades out under its header and above the composer, so nothing here needs a blur. */
+.thread-scroll {
+  top: 56px; padding-top: var(--s-8); padding-bottom: 150px; scroll-padding-bottom: 150px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 132px), transparent calc(100% - 92px));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 132px), transparent calc(100% - 92px));
+}
+.thread-inner { max-width: 760px; padding: 0 var(--s-8); gap: var(--s-8); }
+.msg { gap: 6px; }
+.msg .bubble { font-size: 15px; line-height: 1.65; letter-spacing: -0.008em; }
+.msg.user .bubble { padding: 10px var(--s-4); border: 0; border-radius: 16px; background: var(--elev-2); box-shadow: none; }
+/* One agent per chat: its name is in the header, so an answer shows it only while it works. */
+.msg.agent:not([data-status="running"]) .from { display: none; }
+.from { font-size: 13px; color: var(--text-3); }
+.steps { gap: 2px 14px; }
+.step-chip, .step-chip .mono { height: auto; padding: 0; border: 0; background: none; color: var(--text-3); font-family: var(--font); font-size: 13px; }
+.day { padding: 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
+/* An answer's time, tokens and cost show when you point at it; a rating stays as one small mark. */
+.msg .meta { gap: 10px; padding: 0; font-size: 12px; color: var(--text-3); opacity: 1; }
+.msg .meta > span:not(.rate), .msg .rate-btn:not([aria-pressed="true"]) { opacity: 0; transition: opacity var(--t-fast); }
+.msg:hover .meta > span:not(.rate), .msg:hover .rate-btn, .msg:focus-within .meta > span:not(.rate), .msg:focus-within .rate-btn { opacity: 1; }
+.rate-btn[aria-pressed="true"] { background: transparent; color: var(--text-3); }
+.composer-wrap { padding: var(--s-3) var(--s-8) var(--s-6); }
+.composer { max-width: 696px; }
+.agent-pane { box-shadow: inset 1px 0 0 var(--divider); background: transparent; }
 
-/* ---------- Rhythm: tight, as a desktop tool ---------- */
-.sidebar { padding: 4px 10px 10px 4px; }
-.sidebar-group { padding: 14px 10px 6px; }
-.list-row { padding: 7px 10px; }
-.view-head { height: 48px; padding: 0 18px; }
-.home-inner.hm { max-width: 720px; gap: 28px; padding-top: 32px; }
-.hm-head { min-height: 24px; padding: 0 10px 4px; }
-.home-row-main { padding: 8px 10px; }
-.settings-card { padding: 16px 18px 18px; }
-.settings-row { min-height: 48px; }
-.lane-head { padding: 10px 12px 8px; }
+/* ======================================================================
+   Board: a quiet canvas, blocks with a soft edge, thin wires, a docked inspector
+   ====================================================================== */
+.node { -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: var(--r-card); background: var(--block); box-shadow: inset 0 0 0 1px rgb(var(--tint-rgb) / 0.07), inset 0 1px 0 rgb(var(--tint-rgb) / 0.06), 0 10px 28px rgb(0 0 0 / 0.35); }
+.react-flow__node:hover .node { background: var(--block-hover); }
+.react-flow__node.selected .node { box-shadow: 0 0 0 1.5px var(--accent), 0 10px 28px rgb(0 0 0 / 0.35); }
+.node.running { box-shadow: 0 0 0 1.5px var(--run), 0 10px 28px rgb(0 0 0 / 0.35); }
+.node.has-error { box-shadow: 0 0 0 1px rgb(var(--fail-rgb) / 0.6), 0 10px 28px rgb(0 0 0 / 0.35); }
+.react-flow__edge-path { stroke: rgb(var(--tint-rgb) / 0.22); stroke-width: 1.25; }
+.react-flow__edge.selected .react-flow__edge-path, .react-flow__edge:hover .react-flow__edge-path { stroke: rgb(var(--tint-rgb) / 0.5); }
+.react-flow__handle { background: var(--block); }
+/* The board's own toolbar: Board | Layers, Files and History on the left; Compile on the right. */
+.seg-float { top: var(--s-4); left: var(--s-4); padding: 3px; border-radius: var(--r-control); }
+.seg-float button { height: 28px; padding: 0 var(--s-3); border-radius: var(--r-control-sm); font-size: 13px; }
+.board-tools { top: var(--s-4); left: 176px; gap: 6px; }
+.board-tools .live-toggle { height: 34px; padding: 0 var(--s-3); border-radius: var(--r-control); background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-2); font-size: 13px; }
+.board-tools .live-toggle:hover { background: var(--hover-fill); color: var(--text); }
+.board-actions { position: absolute; top: var(--s-4); right: var(--s-4); z-index: 7; display: flex; gap: var(--s-2); transition: right var(--t-spring) var(--spring-smooth); }
+.view:has(.inspector) .board-actions { right: calc(var(--inspector-w) + var(--s-4)); }
+.dock { border-radius: 22px; padding: var(--s-2); }
+.react-flow__controls { border-radius: var(--r-control); overflow: hidden; }
+.react-flow__controls-button { background: transparent; border-bottom-color: var(--divider); }
+/* The inspector: a header, then groups divided by hairlines; rows sit on the glass, no boxes. */
+.agent-page { gap: 0; }
+.ap-head { padding-bottom: var(--s-4); }
+.ap-actions { display: flex; flex-wrap: wrap; gap: 2px; padding-bottom: var(--s-4); }
+.ap-action, .ap-action.danger { display: inline-flex; align-items: center; justify-items: start; gap: 6px; height: 30px; min-height: 0; padding: 0 10px; border: 0; border-radius: var(--r-control-sm); background: transparent; box-shadow: none; color: var(--text-2); font-size: 13px; font-weight: 550; }
+.ap-action svg { width: 15px; height: 15px; }
+.ap-action:hover { background: var(--hover-fill); color: var(--text); }
+.ap-action.danger { margin-left: auto; color: var(--fail-text); }
+/* Delete is a glyph at the row's end until it asks "Sure?". */
+.ap-action.danger:not([data-confirm]) span { display: none; }
+.ap-about { text-overflow: ellipsis; }
+.ap-group { gap: var(--s-2); padding: var(--s-4) 0; box-shadow: inset 0 1px 0 var(--divider); }
+.ap-group > h3 { padding: 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.ap-list { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.ap-list:has(.ap-soul:focus) { box-shadow: none; }
+.ap-row { padding: var(--s-2) 0; }
+.ap-row + .ap-row::before, .ap-row + .ap-written::before { display: none; }
+.ap-soul { border-radius: var(--r-control); background: var(--field); padding: 10px var(--s-3); }
+.ap-soul:focus { background: var(--field-focus); }
+.ap-row.add { color: var(--text-2); }
+.ap-row.add .pick-btn.ap-add-picker { color: var(--text-2); }
 
-/* ---------- Less text ---------- */
-/* ⌘K says what a command does only on the row you are on; an answer's numbers and rating show when you point at it. */
-.palette-row .hint, .palette-row .tag { opacity: 0; transition: opacity var(--t-fast); }
-.palette-row[aria-selected="true"] .hint, .palette-row[aria-selected="true"] .tag { opacity: 1; }
-.msg .meta { opacity: 0; transition: opacity var(--t-fast); }
-.msg:hover .meta, .msg:focus-within .meta, .msg .meta:has([aria-pressed="true"]) { opacity: 1; }
+/* ======================================================================
+   Type: 14 to read, 13 secondary, 12 labels; titles semibold and tight
+   ====================================================================== */
+.app { font-size: 14px; }
 
-/* ---------- Focus: a clear 2px ring in the accent, keyboard only ---------- */
+/* ======================================================================
+   Focus: a clear 2px ring in the accent, keyboard only
+   ====================================================================== */
 :focus-visible,
-.btn:focus-visible, .icon-btn:focus-visible, .rail-btn:focus-visible, .pick-btn:focus-visible, .ability:focus-visible,
-.doc-drop:focus-visible, .switch:focus-visible, .island:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible {
+.btn:focus-visible, .icon-btn:focus-visible, .rail-btn:focus-visible, .pick-btn:focus-visible, .ability:focus-visible, .sm-item:focus-visible, .sm-link:focus-visible,
+.doc-drop:focus-visible, .switch:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible, .search-pill:focus-visible {
   outline: 2px solid var(--focus-ring); outline-offset: 2px;
 }
 .btn:focus-visible { box-shadow: none; }
 .btn.primary:focus-visible, .btn.light:focus-visible { box-shadow: var(--metal-edge); }
-.rail-btn:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible { outline-offset: -2px; }
+.rail-btn:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible, .sm-item:focus-visible { outline-offset: -2px; }
 .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible, input.input:focus-visible,
 .team-compose textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.composer textarea:focus-visible, .dash-ask input:focus-visible, .dash-ask textarea:focus-visible, .ask-bar input:focus-visible { outline: none; }
-.composer:has(textarea:focus-visible) { outline: 2px solid rgb(var(--accent-rgb) / 0.6); outline-offset: 1px; }
+.composer textarea:focus-visible, .dash-ask input:focus-visible, .dash-ask textarea:focus-visible, .ask-bar input:focus-visible, .palette-input input:focus-visible, .sidebar-search input:focus-visible { outline: none; }
+.composer:has(textarea:focus-visible) { outline: 2px solid rgb(var(--accent-rgb) / 0.55); outline-offset: 1px; }
 
-/* ---------- Motion: transform and opacity only ---------- */
+/* ======================================================================
+   Motion: transform and opacity only
+   ====================================================================== */
 /* Entrances hold their first frame only: an animation kept in effect after it ends (fill "both") makes
    Chromium stop blurring inside that element. */
 .main, .page-enter, .thread, .view, .msg { animation-fill-mode: backwards; }
@@ -253,15 +429,33 @@ button.island-sec:hover, .island-quick button:hover, .island-face:hover { backgr
 @keyframes sheet-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes panel-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
-@keyframes island-content { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @keyframes panel-out-left { to { opacity: 0; transform: translateX(-14px); } }
 @keyframes sheet-down-out { to { opacity: 0; transform: translateY(16px); } }
 @keyframes sheet-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @keyframes panel-out { to { opacity: 0; transform: translateX(14px); } }
 @keyframes rail-pick { from { transform: scale(0.9); } to { transform: none; } }
 @keyframes pulse { 50% { opacity: 0.45; } }
-@keyframes island-pulse { 50% { opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+
+/* ======================================================================
+   Narrow windows (a phone, a split screen): the rail becomes a tab bar
+   ====================================================================== */
+@media (max-width: 760px) {
+  .app-body > .rail { padding: 4px 6px calc(6px + env(safe-area-inset-bottom)); gap: 0; box-shadow: inset 0 1px 0 var(--divider); border-top: 0; }
+  .sidebar + .main { box-shadow: none; }
+  .titlebar { padding: 0 var(--s-2) 0 var(--s-3); }
+  .search-pill, .search-pill:hover { width: auto; }
+  .scroll-page { padding: var(--s-5) var(--s-4) 48px; }
+  .home-inner.hm { padding-top: var(--s-6); }
+  .thread-inner { padding: 0 var(--s-4); }
+  .composer-wrap { padding: var(--s-2) var(--s-3) var(--s-3); }
+  .inspector, .side-panel { top: 28%; border-radius: var(--r-pop) var(--r-pop) 0 0; }
+  .status-menu { left: var(--s-2) !important; right: var(--s-2); width: auto; max-width: none; }
+  /* The sliding tile is measured for a column; in a tab bar the current tab carries its own fill. */
+  .rail-indicator { display: none; }
+  .rail.has-indicator .rail-btn[aria-current="page"] { background: var(--select-fill); }
+  .composer.dash-ask .ask-mode { display: none; }
 }

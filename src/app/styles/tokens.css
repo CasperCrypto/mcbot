@@ -11,20 +11,20 @@
   /* surfaces, darkest to lightest: a deep, neutral black for the chrome, one step up for content,
      cards and groups a step above that. What sits in the page has no outline: its edge is the
      step in fill and a soft lift (owner's decision, v3); hairlines only divide rows. */
-  --bg-window: #141416;
-  --bg-chrome: #141416;
-  --bg-sidebar: #141416;
-  --bg-main: #1c1c1f;
-  --bg-canvas: #1c1c1f;
-  --bg-raised: #26262a;
-  --bg-card: #202023;
-  --bg-hover: #2a2a2e;
-  --bg-active: #323236;
+  --bg-window: #181a24;
+  --bg-chrome: #181a24;
+  --bg-sidebar: #181a24;
+  --bg-main: #181a24;
+  --bg-canvas: #181a24;
+  --bg-raised: #262836;
+  --bg-card: #20222e;
+  --bg-hover: #2a2c3a;
+  --bg-active: #323444;
   --bg-input: rgba(255, 255, 255, 0.055);
   /* The three steps of a surface in the page: a card or group, its hover, a selected or nested one. */
-  --surface-1: #1f1f22;
-  --surface-2: #26262a;
-  --surface-3: #2c2c30;
+  --surface-1: #20222e;
+  --surface-2: #262836;
+  --surface-3: #2c2e3d;
   /* A soft lift instead of an outline: the faintest top light and a shadow that fades out. */
   --lift: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 24px rgba(0, 0, 0, 0.16);
   --lift-hover: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 2px 4px rgba(0, 0, 0, 0.26), 0 12px 32px rgba(0, 0, 0, 0.22);
@@ -45,10 +45,10 @@
   --line-3: rgba(255, 255, 255, 0.15);
 
   /* text */
-  --text: #f4f4f5;
-  --text-2: #a1a1a6;
-  --text-3: #8e8e93; /* 5.2:1 on the workspace (AA for secondary text) */
-  --text-4: #636366;
+  --text: #f4f4f6;
+  --text-2: #b4b5c0;
+  --text-3: #8f909c; /* 5.3:1 on the window glass (AA for secondary text) */
+  --text-4: #62636f;
 
   /* brand + state */
   /* macOS system colours (dark): flat, no gradients. The accent is the person's (blue by default):
@@ -92,11 +92,11 @@
   --sink-k: 1;
 
   /* surfaces with one job */
-  --bg-tooltip: #2a2a2e;
+  --bg-tooltip: #2c2e3b;
   --bg-bubble: #222226;
   --bg-composer: #18181b;
   --bg-node: rgba(30, 30, 34, 0.94);
-  --grid-dot: rgba(255, 255, 255, 0.065);
+  --grid-dot: rgba(255, 255, 255, 0.07);
   /* the high-contrast neutral button (Ask, Get started, send): white on dark */
   --btn-light-bg: #f5f5f7;
   --btn-light-fg: #111111;
@@ -198,14 +198,14 @@
    * are frosted: what lies behind them is blurred past reading, only its light comes through).
    */
   --mat-ultrathin: rgba(255, 255, 255, 0.06);
-  --mat-thin: rgba(32, 32, 36, 0.8);
-  --mat-regular: rgba(32, 32, 36, 0.8);
-  --mat-thick: rgba(30, 30, 33, 0.88);
+  --mat-thin: rgba(32, 34, 46, 0.82);
+  --mat-regular: rgba(32, 34, 46, 0.82);
+  --mat-thick: rgba(30, 32, 43, 0.9);
   /* Panels you read and type in (inspector, team chat, side panels): solid, so the board never shows through their text. */
-  --mat-panel: #1e1e21;
+  --mat-panel: #1e202b;
   --mat-chrome: rgba(15, 15, 17, 0.84);
-  --mat-blur: blur(32px) saturate(180%);
-  --mat-blur-strong: blur(32px) saturate(180%);
+  --mat-blur: blur(36px) saturate(180%);
+  --mat-blur-strong: blur(36px) saturate(180%);
   /* glass edge: a specular top light and a barely-there rim: depth without an outline */
   --mat-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.055);
   --mat-edge-strong: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -228,49 +228,67 @@
   --t-spring-long: 620ms;
 
   /*
-   * Native macOS, neutral (owner's decision, v7). The chrome is strictly neutral charcoal: colour
-   * comes only from the desktop behind the window, the agents' faces and the kinds' tiles. Elements
-   * are told apart by a step in fill, never by a 1px outline: 1px edges are for the window itself and
-   * what floats (menus, popovers, dialogs). On macOS the window is real glass (tauri.conf.json
-   * `windowEffects`; the page paints --window-glass over it); elsewhere it is plain --window-solid.
+   * Smoked glass (owner's decision, v8: "Raycast-grade cleanliness"). One continuous window of dark
+   * frosted glass; nothing inside it is boxed. Content sits flat on the glass and is grouped by space
+   * and 1px hairlines; what floats (menus, popovers, ⌘K, sheets, toasts) is a lighter pane of the same
+   * glass with a 1px light rim and a top highlight. On macOS the glass is real (tauri.conf.json
+   * `windowEffects`; the page paints --window-glass over it); elsewhere the page paints --window-glass
+   * over a soft --wallpaper, so the glass still reads.
    */
-  --window-glass: rgba(22, 22, 25, 0.8);
-  --window-solid: #141416;
-  --pane: rgba(255, 255, 255, 0.035);
-  --elev-1: rgba(255, 255, 255, 0.045);
-  --elev-2: rgba(255, 255, 255, 0.075);
-  --elev-3: rgba(255, 255, 255, 0.11);
+  --wallpaper:
+    radial-gradient(60% 55% at 88% 0%, rgba(98, 92, 210, 0.42), transparent 70%),
+    radial-gradient(55% 60% at 0% 100%, rgba(52, 104, 168, 0.34), transparent 70%),
+    radial-gradient(40% 40% at 50% 55%, rgba(70, 60, 130, 0.18), transparent 70%),
+    linear-gradient(160deg, #14152a, #0b0c16 55%, #121328);
+  --window-glass: rgba(24, 26, 36, 0.78);
+  --window-glass-native: rgba(24, 26, 36, 0.62);
+  --pop: rgba(32, 34, 46, 0.82);
+  --pop-native: rgba(36, 38, 50, 0.92);
+  --pop-fallback: rgba(30, 32, 43, 0.97);
+  --pop-blur: blur(36px) saturate(180%);
+  --rim: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --drop-float: 0 28px 70px rgba(0, 0, 0, 0.55), 0 8px 22px rgba(0, 0, 0, 0.35);
+  --divider: rgba(255, 255, 255, 0.08);
+  --hairline-color: rgba(255, 255, 255, 0.08);
   --hover-fill: rgba(255, 255, 255, 0.05);
-  --select-fill: rgba(255, 255, 255, 0.085);
-  --press-fill: rgba(255, 255, 255, 0.12);
-  --recessed: rgba(0, 0, 0, 0.28);
-  --recessed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
-  --pop: rgba(32, 32, 36, 0.8);
-  --pop-native: rgba(32, 32, 36, 0.92);
-  --pop-fallback: rgba(30, 30, 33, 0.97);
-  --pop-blur: blur(32px) saturate(180%);
-  --edge-pop: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --drop-float: 0 18px 50px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
-  --drop-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.28);
-  --block: #242427;
-  --hairline-color: rgba(255, 255, 255, 0.07);
+  --select-fill: rgba(255, 255, 255, 0.08);
+  --press-fill: rgba(255, 255, 255, 0.11);
+  --field: rgba(255, 255, 255, 0.06);
+  --field-focus: rgba(255, 255, 255, 0.085);
+  --elev-1: rgba(255, 255, 255, 0.04);
+  --elev-2: rgba(255, 255, 255, 0.07);
+  --elev-3: rgba(255, 255, 255, 0.1);
+  --block: #262836;
+  --block-hover: #2c2e3d;
   --focus-ring: rgb(var(--accent-rgb));
-  /* the main button: liquid metal (white, a bright top edge, a soft shine below) */
-  --metal-bg: #f4f4f5;
-  --metal-fg: #0b0b0c;
+  /* the main button: liquid metal (white, a bright top edge, a soft shade below) */
+  --metal-bg: #f4f4f6;
+  --metal-fg: #0b0b0e;
   --metal-hover: #ffffff;
   --metal-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45);
-  --r-pane: 12px;
+  /* one radius scale: the window 20, what floats 18 (menus 16, so their 10px rows sit concentric), rows,
+     fields and buttons 10, small buttons 8, pills round */
+  --r-window: 20px;
+  --r-pop: 18px;
+  --r-menu: 16px;
   --r-card: 12px;
-  --r-row: 8px;
-  --r-control: 8px;
-  --r-pop: 14px;
+  --r-row: 10px;
+  --r-control: 10px;
+  --r-control-sm: 8px;
+  /* one spacing scale */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
 
   /* layout */
-  --titlebar-h: 46px;
-  --rail-w: 60px;
-  --sidebar-w: 268px;
-  --inspector-w: 348px;
+  --titlebar-h: 48px;
+  --rail-w: 64px;
+  --sidebar-w: 264px;
+  --inspector-w: 360px;
   --live-w: 440px;
 }
 

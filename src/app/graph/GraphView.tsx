@@ -16,11 +16,12 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Bot, StickyNote as NoteIcon, Clapperboard, Cloud, Command, FileCode2, FolderOpen, HardDrive, History as HistoryIcon, Image, Plug, Plus, Send, Server } from "lucide-react";
+import { Bot, StickyNote as NoteIcon, Clapperboard, Cloud, Command, FileCode2, FolderOpen, Hammer, HardDrive, History as HistoryIcon, Image, LoaderCircle, Plug, Plus, Send, Server } from "lucide-react";
 import { Logo } from "../faces/FoodFace";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addEdge, addNode, addNote, moveNode, removeEdges, removeNodes, setFrameField, setNoteField } from "../../board/ydoc";
 import { resolveGraph } from "../../compile";
+import { compileBoard } from "../actions";
 import type { GraphNode, MediaData, ModelData, ToolData } from "../../contracts/graph";
 import { Sidebar, SidebarGroup } from "../shell/Sidebar";
 import { BrandMark } from "../shell/TitleBar";
@@ -544,9 +545,27 @@ function Canvas() {
   );
 }
 
+/** Compile, at the top right of the board (the title bar holds only the workspace and Search). */
+function BoardActions() {
+  const { graph, boardId } = useBoard();
+  const busy = useApp((s) => s.compileBusy);
+  const drift = useApp((s) => s.drift);
+  const errors = useMemo(() => (graph.nodes.length ? resolveGraph(graph).issues.filter((i) => i.level === "error").length : 0), [graph]);
+  return (
+    <div className="board-actions">
+      <button className="btn primary" onClick={() => void compileBoard(boardId)} disabled={busy || graph.nodes.length === 0} data-testid="compile"
+        data-tip={errors ? `${errors} problem${errors > 1 ? "s" : ""} on the board` : drift ? `${drift} file${drift > 1 ? "s" : ""} out of date · ⌘S` : "Up to date · ⌘S"} data-tip-side="bottom">
+        {busy ? <LoaderCircle size={14} className="spin-icon" /> : <Hammer size={14} />}
+        Compile
+        {errors > 0 ? <span className="btn-count fail">{errors}</span> : drift ? <span className="btn-count">{drift}</span> : null}
+      </button>
+    </div>
+  );
+}
+
 export function GraphView() {
   // Board: draw the harness. Layers: one agent's harness, outside in, changed right there.
-  // The switch sits at the top left, clear of the island that drops from the title bar.
+  // The switch sits at the top left; Compile at the top right.
   const [mode, setMode] = useState<"board" | "layers">("board");
   return (
     <ReactFlowProvider>
@@ -557,6 +576,7 @@ export function GraphView() {
             <button role="tab" aria-selected={mode === "board"} onClick={() => setMode("board")} data-testid="mode-board">Board</button>
             <button role="tab" aria-selected={mode === "layers"} onClick={() => setMode("layers")} data-testid="mode-layers" data-tip="Each agent's harness, layer by layer: change it right there" data-tip-side="bottom">Layers</button>
           </div>
+          <BoardActions />
           {mode === "board" ? <Canvas />
             : <LayersView onEdit={(nodeId) => { setMode("board"); useApp.getState().select(nodeId); }} />}
         </div>

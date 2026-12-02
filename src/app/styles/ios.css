@@ -100,7 +100,8 @@ img, svg { -webkit-user-drag: none; }
 .island:not(.open):hover { transform: scaleX(1.03); }
 /* The floating island window: see-through around a pill that is flat on top and round underneath. */
 html[data-island], html[data-island] body, html[data-island] #root { background: transparent !important; }
-.pill-island { border-radius: 0 0 22px 22px; }
+.pill-island { border-radius: 999px; }
+.pill-island.ask { border-radius: 16px; }
 
 /* ---------- Rail: a few pinned views, the rest behind "…" (pin toggles), like a launcher ---------- */
 .rail-menu { position: fixed; z-index: 90; min-width: 248px; padding: 6px; border-radius: 14px; background: var(--mat-panel); -webkit-backdrop-filter: var(--mat-blur-strong); backdrop-filter: var(--mat-blur-strong); border: 0; box-shadow: var(--shadow-3), var(--mat-edge-strong); animation: sheet-in var(--t-spring) var(--spring-bouncy) both; transform-origin: 0 50%; }

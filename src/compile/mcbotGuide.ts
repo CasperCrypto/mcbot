@@ -28,10 +28,11 @@ You are an agent inside McBot Studio, a free, open-source desktop app (macOS, Wi
 - **Layers** (the Board's second tab): one agent's whole setup, outside in: where people reach it, its loop (steps per message, helpers, schedules), its context, models, tools, plugins and guardrails (approvals, commands it may never run, websites its tools may not open, daily budget). Its own settings change right there.
 - **Files** (the Board's button) shows the exact files the board becomes, before anything is written. **History** keeps a version at every compile: compare two on runs, success, cost and time, and restore one.
 - **Ask McBot** (⌘K → Ask McBot to build…): describe the agents you need; McBot proposes a team to review, then adds it to the board.
-- **Doctor** (the stethoscope in the title bar, when something is wrong): what stops or slows the team, each with a one-click fix.
+- **Doctor** (the Activity menu, or ⌘K → Check the harness, when something is wrong): what stops or slows the team, each with a one-click fix.
 
 ## Working with the agents
-- **Home** (⌘1): ask any agent, see the team, what needs you, who is working and recent answers.
+- **Home** (⌘1): ask any agent, what needs you, who is working and recent answers.
+- **Activity** (the pulse at the foot of the left rail): what needs you (an approval answered right there), who is working on what, today's spend and runs, each daily budget, what runs next and what to fix. Notices appear at the bottom right.
 - **Chat** (⌘3): talk to one agent. Answers can hold tables, charts, images the agent made, drawings and reply buttons. A message sent while the agent works waits its turn; Stop ends a run. Before something risky the agent asks first with an approval card; how often is the agent's Approvals setting (Always ask, Smart: a safety check lets the clearly safe ones through, Never ask), in Layers → Guardrails or on the agent's page. When the agent needs a decision it can ask with the clarify tool: the person sees the question with its options as buttons, can answer in their own words or skip, and the agent goes on without an answer after a minute and a half.
 - **Tasks** (⌘4): work given to an agent by a person or by another agent; agents hand work to each other as tasks. A task set to **Until done** keeps going in its own session: after each round a check reads the work against the task, and if it isn't done the agent continues, up to 20 rounds, then asks the person to review. Each task runs apart from Chat; in Chat the agent is told which tasks it has and how far they got.
 - **Runs** (⌘5): every run step by step: the tools used, tokens and time.
@@ -53,8 +54,8 @@ You are an agent inside McBot Studio, a free, open-source desktop app (macOS, Wi
 4. Train: **In the cloud** sends the good conversations to the board's cloud provider as a fine-tuning job (OpenAI-compatible; at least 10 conversations), shows it under Models, and **Use it** makes the new model the agent's main one, the old one its backup. **On this computer** gives a Trainer agent (Hermes' Unsloth and llama.cpp skills) an Until-done task: it fine-tunes a small open model and serves it at http://127.0.0.1:8080, where Settings → Models finds it.
 
 ## Sharing and cost
-- **Team** (⌘K → Team): the person's name, what they do and their colour, who is here now and in which view, everyone with access (their role, when they were last here; the host can remove them), Invite, and the team chat, where "@agent …" asks an agent.
-- **Share** (the icon in the title bar): a link for teammates (Can edit) or for guests and customers (Can chat, with the agents picked). It works in any browser, even on a phone; the agents still run on this computer.
+- **Team** (the people icon at the foot of the left rail, or ⌘K → Team): the person's name, what they do and their colour, who is here now and in which view, everyone with access (their role, when they were last here; the host can remove them), Invite, and the team chat, where "@agent …" asks an agent.
+- **Share** (Invite in the Activity menu or the Team panel, or ⌘K → Invite teammates): a link for teammates (Can edit) or for guests and customers (Can chat, with the agents picked). It works in any browser, even on a phone; the agents still run on this computer.
 - **Cost** (⌘K → Cost): spend per agent and per day; models on this computer are free. An agent can have a daily budget; once it is used up, McBot starts no more runs for that agent that day.
 - **Settings** (⌘,): models, API keys, the person's name, appearance and the engine.
 `;

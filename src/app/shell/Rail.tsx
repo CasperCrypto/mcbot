@@ -1,9 +1,13 @@
-import { Command, MoreHorizontal, Pin, PinOff, Settings } from "lucide-react";
+import { MoreHorizontal, Pin, PinOff, Settings, Users } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useApp, viewOf, type Tab } from "../state/store";
 import { REMOTE } from "../lib/engine";
 import { useDismiss } from "../lib/presence";
 import { VIEWS } from "./Palette";
+import { ActivityButton } from "./Island";
+import { useDoctor } from "./DoctorSheet";
+import { unreadCount } from "./TeamPanel";
+import { useBoard } from "../state/board";
 
 /** On another computer's boards: its files, folders, skill library and passwords stay there, so those views are hidden. */
 export const HIDDEN_FOR_GUESTS = new Set(["code", "files", "skills", "passwords"]);
@@ -27,8 +31,13 @@ export function Rail() {
   // Memory, Skills and Training are Knowledge's segments: the rail marks Knowledge for them.
   const tab = viewOf(useApp((s) => s.tab));
   const setTab = useApp((s) => s.setTab);
-  const setPalette = useApp((s) => s.setPalette);
   const runs = useApp((s) => s.runs);
+  // One check of the harness: the Activity button counts its errors and its menu lists them with their fix.
+  const findings = useDoctor();
+  const { boardId, graph } = useBoard();
+  const identity = useApp((s) => s.identity);
+  const teamOpen = useApp((s) => s.teamOpen);
+  const unread = teamOpen ? 0 : unreadCount(boardId, graph.messages, identity.name);
   const live = Object.values(runs).filter((r) => r.status === "running").length;
   const [pins, setPins] = useState<Tab[]>(loadPins);
   const [more, setMore] = useState(false);
@@ -113,8 +122,13 @@ export function Rail() {
         </div>
       )}
       <div className="rail-foot">
-        <button className="rail-btn" aria-current={tab === "settings" ? "page" : undefined} onClick={() => useApp.getState().openSettings()} data-tip="Settings  ⌘," data-tip-side="right" data-testid="tab-settings" aria-label="Settings"><Settings size={16} /></button>
-        <button className="rail-btn" onClick={() => setPalette(true)} data-tip="Commands  ⌘K" data-tip-side="right" aria-label="Commands"><Command size={15} /></button>
+        <ActivityButton findings={findings} />
+        <button className="rail-btn" aria-pressed={teamOpen} onClick={() => useApp.getState().setTeamOpen(!useApp.getState().teamOpen)} data-dismiss-ignore
+          data-tip="Team" data-tip-side="right" data-testid="presence" aria-label="Team">
+          <Users size={17} />
+          {unread > 0 && <span className="badge quiet" data-testid="team-unread">{unread}</span>}
+        </button>
+        <button className="rail-btn" aria-current={tab === "settings" ? "page" : undefined} onClick={() => useApp.getState().openSettings()} data-tip="Settings  ⌘," data-tip-side="right" data-testid="tab-settings" aria-label="Settings"><Settings size={17} /></button>
       </div>
     </nav>
   );

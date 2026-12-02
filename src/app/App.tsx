@@ -24,6 +24,7 @@ import { Palette, VIEWS } from "./shell/Palette";
 import { Rail } from "./shell/Rail";
 import { SetupAssistant } from "./setup/SetupAssistant";
 import { BrandMark, TitleBar } from "./shell/TitleBar";
+import { Toasts } from "./shell/Island";
 import { BoardProvider, useBoard } from "./state/board";
 import { useSignals } from "./state/signals";
 import { engineRestart, engineStatus, inApp, onSummon, type EngineStatus } from "./lib/desktop";
@@ -202,6 +203,9 @@ function Shell() {
           </Boundary>
         </div>
       </div>
+      <Boundary>
+        <Toasts />
+      </Boundary>
       <Boundary>
         <Palette />
       </Boundary>
