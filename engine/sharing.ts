@@ -247,6 +247,11 @@ export class Sharing {
     s.members = s.members.filter((m) => m.id !== id);
     await this.save();
   }
+
+  /** A member by id (whatever sharing is doing now): who a report-back run is for (engine/teamWork.ts). */
+  async byId(id: string): Promise<Member | null> {
+    return (await this.load()).members.find((m) => m.id === id) ?? null;
+  }
 }
 
 /**

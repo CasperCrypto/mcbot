@@ -41,6 +41,7 @@ import { LogoTile, nodeLogo } from "./Logo";
 import { MakerIcon, makerService, nodeTypes, type FlowNode } from "./nodes";
 import { FrameNodeView } from "./FrameNode";
 import { freeSpot, noteSpot } from "./place";
+import { useTeamWork, workStep } from "../lib/teamWork";
 
 /** React Flow (MIT) is credited in the About screen's notices; its corner badge is not part of the board. */
 const PRO = { hideAttribution: true } as const;
@@ -153,6 +154,9 @@ function Canvas() {
     return m;
   }, [resolved]);
   const latest = useMemo(() => latestRunByAgent(runs), [runs]);
+  // Tasks agents handed each other, being worked on now (lib/teamWork.ts): by the agent doing it.
+  const { busy } = useTeamWork();
+  const onTask = useMemo(() => new Map(busy.flatMap((w) => (w.agentNodeId ? [[w.agentNodeId, { title: w.title, step: workStep(w) }] as const] : []))), [busy]);
   const activity = useMemo(() => {
     const a = toolActivity(events, runs);
     // A maker is busy while its agent's running turn has an image/video call open.
@@ -223,11 +227,12 @@ function Canvas() {
             compiled: n.kind !== "agent" ? "fresh" : compiledProfiles.get(String(n.data.name)) ?? (run ? "fresh" : "none"),
             active: activity.active.has(n.id),
             errored: activity.errored.has(n.id),
+            task: onTask.get(n.id) ?? null,
           },
         };
       })];
     });
-  }, [graph, resolved, issuesByNode, latest, activity, compiledProfiles, peerOnNode, selectedNodeId]);
+  }, [graph, resolved, issuesByNode, latest, activity, compiledProfiles, peerOnNode, selectedNodeId, onTask]);
 
   const rfEdges = useMemo<Edge[]>(() => graph.edges.flatMap((e): Edge[] => {
     const s = graph.nodes.find((n) => n.id === e.source);
@@ -236,7 +241,11 @@ function Canvas() {
     // A selected block's wires say what they mean (thinks with, uses, talks on…); the rest stay quiet.
     const said = (text: string) => (e.source === selectedNodeId || e.target === selectedNodeId ? { label: text, labelBgPadding: [7, 3] as [number, number], labelBgBorderRadius: 7 } : {});
     // agent → agent: the source hands work to the target, as tasks.
-    if (s.kind === "agent" && t.kind === "agent" && s.id !== t.id) return [{ id: e.id, source: s.id, target: t.id, sourceHandle: "down", targetHandle: "up", className: "handoff", markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 }, ...said("hands work to") }];
+    if (s.kind === "agent" && t.kind === "agent" && s.id !== t.id) {
+      // Lit while the target works on a task the source handed it.
+      const live = busy.some((w) => w.agentNodeId === t.id && w.createdBy === s.data.name);
+      return [{ id: e.id, source: s.id, target: t.id, sourceHandle: "down", targetHandle: "up", className: live ? "handoff live" : "handoff", markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 }, ...said("hands work to") }];
+    }
     const agent = s.kind === "agent" ? s : t.kind === "agent" ? t : null;
     const other = agent === s ? t : s;
     const running = agent ? latest.get(agent.id)?.status === "running" : false;
@@ -246,7 +255,7 @@ function Canvas() {
       return [{ id: e.id, source: agent.id, target: other.id, sourceHandle: "out", targetHandle: "in", className: activity.active.has(other.id) ? "live" : undefined, ...said(verb) }];
     }
     return [{ id: e.id, source: e.source, target: e.target, className: "problem" }];
-  }), [graph, latest, activity, selectedNodeId]);
+  }), [graph, latest, activity, selectedNodeId, busy]);
 
   const onNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
     setRfNodes((nds) => applyNodeChanges(changes, nds));

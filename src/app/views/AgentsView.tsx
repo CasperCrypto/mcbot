@@ -1,5 +1,5 @@
 import { starterPrompts } from "../chat/starters";
-import { ArrowUp, Download, PanelRight, Plug, Plus, Square, Waypoints, X, ThumbsUp, ThumbsDown, ListChecks, Check, LoaderCircle } from "lucide-react";
+import { ArrowUp, Download, MessageSquarePlus, PanelRight, Plug, Plus, Square, Users, Waypoints, X, ThumbsUp, ThumbsDown, ListChecks, Check, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentNode, ModelData } from "../../contracts/graph";
 import type { RunEvent, RunSummary } from "../../contracts/run";
@@ -19,6 +19,9 @@ import { RichText } from "../chat/RichText";
 import { AgentPage } from "../agent/AgentPage";
 import { ModelChip } from "../graph/Logo";
 import { isPlanStep, planOf, type PlanItem } from "../chat/plan";
+import { Handoffs } from "../chat/Handoffs";
+import { reportTitle } from "../../harness/teamWork";
+import { useTeamWork, workStep } from "../lib/teamWork";
 
 function shortTime(ts: number): string {
   return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -132,7 +135,7 @@ function Plan({ items, live }: { items: PlanItem[]; live: boolean }) {
   );
 }
 
-export function AgentMessage({ run, events, name, onChoose, waitingFor }: { run: RunSummary; events: RunEvent[] | undefined; name: string; onChoose?: (reply: string) => void; waitingFor?: string }) {
+export function AgentMessage({ run, events, name, onChoose, waitingFor, nameOf }: { run: RunSummary; events: RunEvent[] | undefined; name: string; onChoose?: (reply: string) => void; waitingFor?: string; nameOf?: (profile: string) => string }) {
   const plan = planOf(events);
   const tools = (events ?? []).filter((e): e is Extract<RunEvent, { type: "run.tool.started" }> => e.type === "run.tool.started" && !isPlanStep(e));
   const failedTools = new Set((events ?? []).filter((e) => e.type === "run.tool.finished" && e.isError).map((e) => (e.type === "run.tool.finished" ? e.tool : "")));
@@ -160,6 +163,8 @@ export function AgentMessage({ run, events, name, onChoose, waitingFor }: { run:
             image={(src, alt) => /^[a-z]+:\/\//i.test(src) ? <span className="faint" data-tip={src}>{alt || "image"}</span> : <Made profile={run.profile} kind="image" path={src} />} /></div>
       )}
       {made.length > 0 && <div className="made-grid">{made.map((m) => <Made key={`${m.seq}-${m.kind}`} profile={run.profile} kind={m.kind} path={m.path} />)}</div>}
+      {/* Work it handed teammates: Hermes runs it in the background; McBot brings it back here when it is done. */}
+      {run.handoffs && run.handoffs.length > 0 && <Handoffs handoffs={run.handoffs} nameOf={nameOf ?? ((p) => p)} />}
       {run.status !== "running" && (
         <div className="meta num">
           {run.finishedAt && <span>{duration(run.finishedAt - run.startedAt)}</span>}
@@ -173,7 +178,16 @@ export function AgentMessage({ run, events, name, onChoose, waitingFor }: { run:
 }
 
 function Thread({ agent, model, info, onInfo }: { agent: AgentNode; model: string | null; info: boolean; onInfo: () => void }) {
-  const { boardId } = useBoard();
+  const { boardId, graph } = useBoard();
+  const work = useApp((s) => s.work);
+  const { busy } = useTeamWork();
+  /** A teammate's name as people know it (a profile → its display name on this board). */
+  const nameOf = (profile: string) => {
+    const a = graph.nodes.find((n): n is AgentNode => n.kind === "agent" && n.data.name === profile);
+    return a ? a.data.displayName || a.data.name : profile;
+  };
+  // "New chat" was asked for: the next message starts a new conversation (shown until it is sent).
+  const [fresh, setFresh] = useState(false);
   const runs = useApp((s) => s.runs);
   const events = useApp((s) => s.events);
   const loadEvents = useApp((s) => s.loadEvents);
@@ -192,6 +206,8 @@ function Thread({ agent, model, info, onInfo }: { agent: AgentNode; model: strin
 
   const thread = useMemo(() => Object.values(runs).filter((r) => r.agentNodeId === agent.id).sort((a, b) => a.startedAt - b.startedAt), [runs, agent.id]);
   const running = thread.find((r) => r.status === "running");
+  // A task someone handed this agent, being worked on now (outside this chat).
+  const onTask = busy.find((w) => w.agentNodeId === agent.id) ?? null;
   const textLen = thread.reduce((n, r) => n + r.text.length, 0);
   const asking = thread.filter((r) => r.approval || r.question).length;
 
@@ -221,7 +237,16 @@ function Thread({ agent, model, info, onInfo }: { agent: AgentNode; model: strin
     setDraft("");
     const id = await runAgent(boardId, agent.id, prompt);
     if (!id) setDraft(prompt);
+    else setFresh(false);
     setSending(false);
+  };
+  const newChat = async () => {
+    try {
+      await engine.newChat(boardId, agent.id);
+      setFresh(true);
+    } catch (err) {
+      useApp.getState().toast({ kind: "fail", text: String((err as Error).message ?? err) });
+    }
   };
 
   let lastDay = "";
@@ -229,11 +254,17 @@ function Thread({ agent, model, info, onInfo }: { agent: AgentNode; model: strin
     <div className="thread page-enter">
       <div className="thread-head">
         <button className="thread-who" onClick={onInfo} data-tip={info ? undefined : "Its settings"} data-testid="thread-who">
-          <AgentFace seed={agent.data.name} size={30} status={running ? "running" : thread.at(-1)?.status} />
+          <AgentFace seed={agent.data.name} size={30} status={running || onTask ? "running" : thread.at(-1)?.status} />
           <span className="name">{name}</span>
         </button>
+        {onTask && !running && (
+          <button className="thread-task ellipsis" onClick={() => useApp.getState().showTask(onTask.taskId)} data-tip={onTask.title} data-testid="thread-task">
+            {workStep(onTask)} · {onTask.title}
+          </button>
+        )}
         <span className="grow" />
         {model && <ModelChip model={model} />}
+        <button className="icon-btn" aria-label="New chat" data-tip="New chat" disabled={!!running || thread.length === 0 || fresh} onClick={() => void newChat()} data-testid="new-chat"><MessageSquarePlus size={16} /></button>
         <button className="icon-btn" aria-label={info ? "Hide its settings" : "Show its settings"} aria-pressed={info} data-tip={info ? "Hide settings" : "Settings"} onClick={onInfo} data-testid="agent-info"><PanelRight size={16} /></button>
       </div>
       <div className="thread-scroll" ref={scroller}>
@@ -250,18 +281,30 @@ function Thread({ agent, model, info, onInfo }: { agent: AgentNode; model: strin
               </div>
             </div>
           )}
-          {thread.map((r) => {
+          {thread.map((r, i) => {
             const day = new Date(r.startedAt).toDateString();
             const sep = day !== lastDay ? <div className="day">{dayLabel(r.startedAt)}</div> : null;
             lastDay = day;
+            // Runs of another conversation before this one: a "New chat" was started in between.
+            const prev = thread[i - 1];
+            const turned = !!prev?.conversation && !!r.conversation && prev.conversation !== r.conversation;
+            // McBot's own message: the work this agent handed out is done (engine/teamWork.ts).
+            const reportNames = r.report ? r.report.tasks.flatMap((id) => {
+              const w = work.find((x) => x.taskId === id);
+              return w?.profile ? [nameOf(w.profile)] : [];
+            }) : [];
             return (
               <div key={r.runId} style={{ display: "grid", gap: 14 }}>
+                {turned && <div className="day new-chat" data-testid="chat-divider">New chat</div>}
                 {sep}
-                <div className="msg user">{r.byName && <span className="msg-by" data-testid="msg-by">{r.byName}</span>}<div className="bubble">{r.prompt}</div></div>
-                <AgentMessage run={r} events={events[r.runId]} name={name} onChoose={r === thread.at(-1) ? (reply) => void ask(reply) : undefined} />
+                {r.report
+                  ? <div className="msg report" data-testid="report-line"><Users size={13} aria-hidden /><span>{reportTitle(reportNames)}</span></div>
+                  : <div className="msg user">{r.byName && <span className="msg-by" data-testid="msg-by">{r.byName}</span>}<div className="bubble">{r.prompt}</div></div>}
+                <AgentMessage run={r} events={events[r.runId]} name={name} nameOf={nameOf} onChoose={r === thread.at(-1) ? (reply) => void ask(reply) : undefined} />
               </div>
             );
           })}
+          {fresh && thread.length > 0 && <div className="day new-chat" data-testid="chat-divider">New chat</div>}
         </div>
       </div>
       <div className="composer-wrap">
@@ -309,6 +352,7 @@ export function AgentsView() {
     return m;
   }, [runs]);
   const current = agents.find((a) => a.id === chatAgentId) ?? agents[0] ?? null;
+  const { busy } = useTeamWork();
   const modelOf = (id: string) => {
     const m = bundles.find((b) => b.agent.id === id)?.models[0];
     return m ? (m.data as ModelData).model || null : null;
@@ -322,16 +366,19 @@ export function AgentsView() {
       <Sidebar title="Agents" search={q} onSearch={setQ} testId="agents-sidebar" action={<button className="icon-btn sm" aria-label="New agent" data-tip="New agent" onClick={() => useApp.getState().setNewAgentOpen(true)} data-testid="agents-new"><Plus size={14} /></button>}>
         {shown.map((a) => {
           const r = last.get(a.id);
-          const preview = r ? (r.status === "running" ? "Working…" : plainLine(r.text || r.error || r.prompt)) : a.data.description || "No messages yet";
+          // Working on a task someone handed it, outside this chat.
+          const task = r?.status === "running" ? null : busy.find((w) => w.agentNodeId === a.id) ?? null;
+          const working = r?.status === "running" || !!task;
+          const preview = task ? `${workStep(task)} · ${task.title}` : r ? (r.status === "running" ? "Working…" : plainLine(r.text || r.error || r.prompt)) : a.data.description || "No messages yet";
           return (
             <button key={a.id} className="list-row" aria-selected={current?.id === a.id} onClick={() => openChat(a.id)} style={{ alignItems: "flex-start", padding: "10px" }} data-testid="agent-row">
-              <AgentFace seed={a.data.name} size={38} status={r?.status} />
+              <AgentFace seed={a.data.name} size={38} status={working ? "running" : r?.status} />
               <span className="grow" style={{ display: "grid", gap: 3 }}>
                 <span className="row" style={{ gap: 6 }}>
                   <span className="title ellipsis">{a.data.displayName || a.data.name}</span>
                   <span className="time">{r ? shortTime(r.startedAt) : ""}</span>
                 </span>
-                <span className="sub ellipsis" style={r?.status === "running" ? { color: "var(--run-text)" } : undefined}>{preview}</span>
+                <span className="sub ellipsis" style={working ? { color: "var(--run-text)" } : undefined}>{preview}</span>
               </span>
             </button>
           );

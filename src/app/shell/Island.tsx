@@ -11,6 +11,7 @@ import { engine } from "../lib/engine";
 import { usd } from "../lib/format";
 import { agentsOf } from "../lib/models";
 import { stepOf } from "../lib/runStep";
+import { useTeamWork, workStep } from "../lib/teamWork";
 import { utcDay } from "../lib/series";
 import { useDismiss } from "../lib/presence";
 import { useBoard } from "../state/board";
@@ -107,7 +108,9 @@ function ActivityMenu({ anchor, findings, onClose }: { anchor: DOMRect | null; f
   const events = useApp((s) => s.events);
   const openChat = useApp((s) => s.openChat);
   const { running, asking, questioning } = useLive();
-  const now = useNow(running.length > 0);
+  // Work agents handed each other: Hermes runs it in sessions of its own (lib/teamWork.ts).
+  const { busy } = useTeamWork();
+  const now = useNow(running.length > 0 || busy.length > 0);
   const nameOf = useNameOf();
   const { last } = useLatestMessage();
   const { spent, budgets, next } = useToday(true, boardId);
@@ -152,7 +155,7 @@ function ActivityMenu({ anchor, findings, onClose }: { anchor: DOMRect | null; f
         </section>
       )}
 
-      {running.length > 0 && (
+      {(running.length > 0 || busy.length > 0) && (
         <section className="sm-sec" data-testid="activity-running">
           <h4 className="sm-title">At work</h4>
           {running.map((r) => (
@@ -163,6 +166,15 @@ function ActivityMenu({ anchor, findings, onClose }: { anchor: DOMRect | null; f
               </button>
               <span className="sm-value num">{clock(now - r.startedAt)}</span>
               <button className="icon-btn sm" aria-label={`Stop ${nameOf(r)}`} data-tip="Stop" onClick={() => void stopRun(r.runId)}><Square size={10} /></button>
+            </div>
+          ))}
+          {busy.map((w) => (
+            <div key={w.taskId} className="sm-row" data-testid="activity-task">
+              <AgentFace seed={w.profile ?? ""} size={20} status="running" />
+              <button className="sm-label link" onClick={go(() => app.showTask(w.taskId))} data-tip={w.title}>
+                <b>{w.profile ? agentName(w.profile) : "Someone"}</b><span className="sm-dim ellipsis">{w.title} · {workStep(w)}</span>
+              </button>
+              <span className="sm-value num">{w.startedAt ? clock(now - w.startedAt) : ""}</span>
             </div>
           ))}
         </section>
@@ -234,6 +246,8 @@ export function ActivityButton({ findings = [] }: { findings?: Finding[] }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const { running, asking, questioning } = useLive();
+  const { busy } = useTeamWork();
+  const atWork = running.length + busy.length;
   const errors = findings.filter((f) => f.level === "error").length;
   const needs = asking.length + questioning.length + errors;
   const close = useCallback(() => setOpen(false), []);
@@ -244,10 +258,10 @@ export function ActivityButton({ findings = [] }: { findings?: Finding[] }) {
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [open]);
-  const tip = needs ? `${needs} need${needs === 1 ? "s" : ""} you` : running.length ? `${running.length} at work` : "Activity";
+  const tip = needs ? `${needs} need${needs === 1 ? "s" : ""} you` : atWork ? `${atWork} at work` : "Activity";
   return (
     <>
-      <button ref={btn} className="rail-btn activity-btn" aria-haspopup="dialog" aria-expanded={open} aria-label="Activity" data-busy={running.length > 0 || undefined}
+      <button ref={btn} className="rail-btn activity-btn" aria-haspopup="dialog" aria-expanded={open} aria-label="Activity" data-busy={atWork > 0 || undefined}
         data-dismiss-ignore data-tip={open ? undefined : tip} data-tip-side="right" onClick={() => setOpen(!open)} data-testid="activity">
         <Activity size={17} />
         {needs > 0 && <span className="badge quiet" data-testid="activity-count">{needs}</span>}

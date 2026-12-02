@@ -59,7 +59,7 @@ function toView(r: Row, profiles: ReadonlyMap<string, string>, links: Row[], com
   };
 }
 
-function readAll(db: DatabaseSync, profiles: ReadonlyMap<string, string>, where = "", ...params: string[]): TaskView[] {
+function readAll(db: DatabaseSync, profiles: ReadonlyMap<string, string>, where = "", ...params: (string | number)[]): TaskView[] {
   const rows = db.prepare(`SELECT * FROM tasks ${where}`).all(...params) as Row[];
   const links = db.prepare("SELECT parent_id, child_id FROM task_links").all() as Row[];
   const comments = new Map((db.prepare("SELECT task_id, COUNT(*) AS n FROM task_comments GROUP BY task_id").all() as Row[]).map((r) => [String(r.task_id), Number(r.n)]));
@@ -112,6 +112,24 @@ export function readTask(root: string, id: string, profiles: ReadonlyMap<string,
     return { ...task, thread, attempts };
   });
 }
+
+/**
+ * The tasks a profile created between two moments (Unix ms), oldest first: what one run of that agent
+ * handed out when its `kanban_create` answers did not reach McBot whole. Hermes stamps `created_by` with
+ * the creating profile (tools/kanban_tools.py `_persisted_identity`) and `created_at` in seconds.
+ */
+export function tasksCreatedBetween(root: string, profile: string, fromMs: number, toMs: number): TaskView[] {
+  return withDb(root, (db) => readAll(db, new Map(), "WHERE created_by = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at, id",
+    profile, Math.floor(fromMs / 1000), Math.ceil(toMs / 1000))) ?? [];
+}
+
+/**
+ * One dispatcher pass (hermes_cli/kanban_parser.py:363 `dispatch`, "reclaim stale, promote ready, spawn
+ * workers"): ready tasks start now instead of at the gateway's next tick (`kanban.dispatch_interval_seconds`,
+ * 60 by default). Workers are detached (kanban_db_dispatch.py `_default_spawn`, `start_new_session`) and
+ * each task is claimed atomically, so a pass beside the gateway's own never starts a task twice.
+ */
+export const DISPATCH_ARGV = ["kanban", "dispatch", "--json"] as const;
 
 /** Hermes' own task ids: `t_` and hex (hermes_cli/kanban_db.py `_new_task_id`). */
 export const TASK_ID_RE = /^t_[a-f0-9]{4,32}$/;

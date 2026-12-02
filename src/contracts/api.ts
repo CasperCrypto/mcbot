@@ -383,6 +383,36 @@ export interface TasksView {
   gateway: boolean;
 }
 
+/**
+ * Work the team does outside McBot's own runs: Hermes' task board, where an agent works a task handed to it
+ * in a session of its own (src/harness/teamWork.ts). Pushed live (`event: work`) so windows show it as it happens.
+ */
+export interface WorkItem {
+  taskId: string;
+  title: string;
+  /** The agent doing it (its Hermes profile) and that agent's block on this board. */
+  profile: string | null;
+  agentNodeId: string | null;
+  status: TaskStatus;
+  /** Who handed it out: an agent's profile, or a person. */
+  createdBy: string | null;
+  /** When work on it started (running) or it was created, Unix ms. */
+  startedAt: number | null;
+  /** The newest step while it runs: the tool and what it was called on. */
+  step: { tool: string; detail: string } | null;
+  steps: number;
+  /** When its agent last did anything, Unix ms. */
+  lastAt: number | null;
+  /** What came of it (done) or why it stopped (blocked). */
+  result: string | null;
+  completedAt: number | null;
+}
+
+export interface WorkView {
+  boardId: string;
+  items: WorkItem[];
+}
+
 /** What a person can do to a task (each is one `hermes kanban` command). */
 export type TaskAction =
   | { action: "comment"; text: string }

@@ -73,7 +73,8 @@ Change them additively; a breaking change bumps the version.
   the team knowledge, before Team (`renderWhere` in `src/compile/soul.ts`): McBot Studio and Hermes, its models by
   id and where they run ("on this computer", "through OpenRouter", named from the base URL's host), its tools by
   the id it calls them with and its makers. Only facts config.yaml holds, so a board read back from Hermes compiles
-  the same SOUL.md; `splitSoul` drops the section. Every agent that can load skills also gets McBot's guide as a
+  the same SOUL.md; `splitSoul` drops the section. Right after its first sentence comes `WHERE_TURN`: a turn ends with
+  the answer, so an agent never says it is working on something in the background (it did, and nothing was). Every agent that can load skills also gets McBot's guide as a
   Hermes skill, `skills/mcbot/mcbot-studio/SKILL.md` (`src/compile/mcbotGuide.ts`): Hermes lists it with a
   description of at most 60 characters and the agent reads it with `skill_view` only when asked about McBot. Its
   category folder keeps the board reader off it; the Skills view shows it built in. **Keep the guide true to the
@@ -96,6 +97,21 @@ Change them additively; a breaking change bumps the version.
   A run Hermes refuses because its gateway is restarting (`gateway_draining`, `runtime_draining`:
   `GATEWAY_BUSY` in `engine/runner.ts`) waits and is sent again, up to a minute, only if it was refused
   before it said or did anything. People read a failure's reason in words (`lib/runError.ts`).
+- **One conversation per agent's chat.** Every run McBot sends carries `X-Hermes-Session-Key` (`engine/conversations.ts`:
+  `mcbot:<board>:<agent node>[:c<n>]`, a guest's own with `:guest:<member>`), so Hermes continues one session and the
+  agent remembers what was said and what it handed out (without it, every message was a new session).
+  "New chat" (`POST /api/conversations/new`, the chat header's icon) moves the agent to the next conversation; runs
+  carry `conversation` on `run.started` and the thread draws "New chat" where it changes. An external Hermes stays
+  one-shot. Verified against a real Hermes in `engine/teams.test.ts`.
+- **The team's work, live** (`engine/teamWork.ts`, pure parts in `src/harness/teamWork.ts`): every 2 s the engine reads
+  Hermes' board and each running task's session and pushes what changed (`event: work` on SSE, `{work}` on the
+  WebSocket, `GET /api/work`; teammates' windows, never a guest's). A McBot run's `kanban_create` becomes `run.handoff`
+  (the task id from its answer, else what the profile created on the board during the run). A handed-out or waiting
+  task starts at once with one dispatcher pass, `hermes kanban dispatch --json` (McBot's own root, while its gateway
+  runs; Hermes' own tick is 60 s). When everything one run handed out is settled (done, blocked, review) and the agent
+  is free, the engine runs it again in the same conversation with `reportPrompt` and `report` on `run.started`, so the
+  lead brings the results back to the person (`<workspace>/handoffs.json`, at most 3 reports in a row, dropped after
+  3 days, retried every 30 s while it can't start; a guest who left gets none). The demo simulates the same.
 - An external Hermes runs as `HERMES_HOME=<root> hermes -p <agent> chat --query-file - --oneshot --format stream-json`,
   cwd `<profile>/workspace`, prompt on stdin, no `--source` (upstream rejects unknown
   sources); it never asks (one-shot runs deny instead).
@@ -125,6 +141,10 @@ Change them additively; a breaking change bumps the version.
   never in a guest's run). Hermes adds it for that call only and never stores it. The task panel shows the work so far
   from the assignee's `state.db` (`readTaskWork`: the session opened by "work kanban task <id>", its steps and last
   words, tokens and the home folder hidden; this computer's windows only) and "Looks stuck" after 10 quiet minutes.
+  Whoever works on a task shows as at work everywhere an agent's run does (`lib/teamWork.ts`): the Activity menu and
+  Home's At work (with its step), the chat list and header, and the board (the block as working, the hand-off wire
+  lit). An answer that handed work out lists it under itself (`chat/Handoffs.tsx`: who, the task, its live state;
+  one click opens the task), and a report-back run shows as "Writer finished" instead of a message from the person.
 - **Until done** (the New task form's switch, on by default; Home's task mode too): `hermes kanban create --goal`,
   Hermes' goal loop: a judge on the agent's own model checks each round against the task, up to 20 rounds, then
   blocks it for review (`lib/taskNote.ts` says why in plain words). A person's "Mark done" / "Approve" is always
@@ -574,7 +594,8 @@ Change them additively; a breaking change bumps the version.
   `ActivityButton` sits at the foot of the rail, a neutral count of what needs you (approvals, questions, the doctor's
   errors); the glyph breathes while agents work. It opens the Activity menu, one glass sheet beside the rail whose
   sections are divided by hairlines, labels left and values right: Needs you (an approval answered right there: Allow
-  once, For this chat, Deny; a question), At work (who, the tool in use `lib/runStep.ts`, time, Stop), Today (spent, runs,
+  once, For this chat, Deny; a question), At work (who, the tool in use `lib/runStep.ts`, time, Stop; then tasks
+  teammates work on, from `lib/teamWork.ts`), Today (spent, runs,
   each daily budget as a thin bar, what runs next), things to fix (`applyFix` in `shell/DoctorSheet.tsx`), the team
   chat's last word, recent notices (`notices` in the store; Clear), then plain items (New agent, Build a team, Compile,
   Check the harness, Invite). `Toasts` stack at the bottom right (above the board's dock): an approval with Allow once /

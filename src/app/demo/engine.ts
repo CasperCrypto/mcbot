@@ -16,7 +16,8 @@ import { addVersion, type HarnessVersion } from "../../harness/versions";
 import { sha256Hex, utf8Bytes } from "../../compile/text";
 import { LIBRARY } from "../../contracts/library.generated";
 import type { HarnessPlan, PlanChoices } from "../../harness/plan";
-import type { CatalogPlugin, InstalledPlugin, LibrarySkill, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsEntry, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, ScheduleView, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob } from "../../contracts/api";
+import type { CatalogPlugin, InstalledPlugin, LibrarySkill, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsEntry, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, ScheduleView, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView } from "../../contracts/api";
+import { reportPrompt, workItems } from "../../harness/teamWork";
 import upstream from "../../../hermes/UPSTREAM.json";
 import { version as APP_VERSION } from "../../../package.json";
 import { MANIFEST_PATH, type FileChange, type Manifest } from "../../contracts/compile";
@@ -53,6 +54,8 @@ interface State {
   sampleOpen: boolean;
   /** Hermes' kanban, simulated: every task of the demo's Hermes home. */
   tasks?: TaskDetail[];
+  /** How many times each agent's chat was started anew ("New chat"), by "<board>/<agent node>". */
+  conversations?: Record<string, number>;
   /** Hermes' cron jobs per profile, simulated (they never fire in the browser). */
   schedules?: Record<string, ScheduleView[]>;
   /** Harness versions per board (src/harness/versions.ts), as the engine keeps them. */
@@ -406,7 +409,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Plays one run: emits its events (live, with pauses) or records them at a past
  * time (seed history). Writes memory and a Hermes-like session row like a real run.
  */
-async function play(boardId: string, bundle: AgentBundle, prompt: string, opts: { at?: number } = {}): Promise<string> {
+async function play(boardId: string, bundle: AgentBundle, prompt: string, opts: { at?: number; report?: { tasks: string[] } } = {}): Promise<string> {
   const live = opts.at === undefined;
   const start = opts.at ?? Date.now();
   let clock = start;
@@ -432,9 +435,13 @@ async function play(boardId: string, bundle: AgentBundle, prompt: string, opts: 
   };
 
   busy.set(profile, (busy.get(profile) ?? 0) + 1);
+  // Which conversation the chat is in (engine/conversations.ts): "New chat" starts the next one.
+  const round = state.conversations?.[`${boardId}/${bundle.agent.id}`] ?? 0;
   emit({
     type: "run.started", boardId, agentNodeId: bundle.agent.id, profile, prompt,
-    argv: ["hermes", "-p", profile, "chat", "--query-file", "-", "--oneshot", "--format", "stream-json"], hermesHome: ROOT, cwd: `${ROOT}/profiles/${profile}/workspace`,
+    argv: ["runs-api", `/p/${profile}/v1/runs`], hermesHome: ROOT, cwd: `${ROOT}/profiles/${profile}/workspace`,
+    conversation: `mcbot:${boardId}:${bundle.agent.id}${round ? `:c${round}` : ""}`,
+    ...(opts.report ? { report: opts.report } : {}),
   });
   const run = async () => {
     if (await wait(450)) return finish("interrupted", "");
@@ -471,6 +478,25 @@ async function play(boardId: string, bundle: AgentBundle, prompt: string, opts: 
       const picked = answer.replace(/\s*\(Recommended\)$/i, "").trim();
       text = answer ? `Going with ${picked.toLowerCase()}. ${text}` : `No answer, so I went with the short one. ${text}`;
     }
+    // A lead with teammates hands the work out as tasks (Hermes' kanban_create), as a real one does; McBot
+    // brings what came of them back to this chat once they are done (engine/teamWork.ts, simulated below).
+    if (live && opts.report) text = teamReport(opts.report.tasks, bundle);
+    // (Only for what it has no scripted answer of its own for, or what its routing sends on: "Product question → Researcher".)
+    else if (live && bundle.team.length && !steps.length && (text.startsWith("Simulated reply") || text.startsWith("Product question"))) {
+      const handed: TaskDetail[] = [];
+      for (const mate of bundle.team.slice(0, 3)) {
+        const t = demoHandoff(boardId, bundle.agent.data.name, mate.data.name, prompt.trim().replace(/\s+/g, " ").slice(0, 100), `${prompt.trim()}\n\nDone means: an answer the person can use, with where it came from.`);
+        emit({ type: "run.tool.started", tool: "kanban_create", input: { preview: t.title }, toolNodeId: null });
+        if (await wait(260)) return finish("interrupted", "");
+        emit({ type: "run.tool.finished", tool: "kanban_create", output: JSON.stringify({ ok: true, task_id: t.id, status: "ready" }), durationMs: 260, isError: false, toolNodeId: null });
+        emit({ type: "run.handoff", taskId: t.id, title: t.title, assignee: t.assignee });
+        handed.push(t);
+      }
+      const names = bundle.team.slice(0, 3).map((m) => m.data.displayName || m.data.name);
+      text = `I handed this to ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}. You can watch them work; I'll bring it all together here when they're done.`;
+      steps = [];
+      void followUp(boardId, bundle, handed);
+    }
     for (const s of steps) {
       emit({ type: "run.tool.started", tool: s.tool, input: s.input, toolNodeId: s.toolNodeId });
       const ms = 220 + (s.output.length % 400);
@@ -501,6 +527,36 @@ async function play(boardId: string, bundle: AgentBundle, prompt: string, opts: 
   if (live) void run();
   else await run();
   return runId;
+}
+
+/** A task a lead hands a teammate in the demo: on the simulated board, started by the simulated dispatcher. */
+function demoHandoff(boardId: string, from: string, to: string, title: string, body: string): TaskDetail {
+  const t: TaskDetail & { board: string } = {
+    board: boardId, id: taskId(), title, body, assignee: to, agentNodeId: null, status: "ready", priority: 0, createdBy: from,
+    createdAt: Date.now(), startedAt: null, completedAt: null, result: null, error: null, parents: [], children: [], comments: 0, thread: [], attempts: [],
+  };
+  (state.tasks ??= []).push(t);
+  save();
+  void dispatch(t, boardId);
+  return t;
+}
+
+/** Once every task a lead handed out is done, the lead brings it back to its chat (engine/teamWork.ts, simulated). */
+async function followUp(boardId: string, lead: AgentBundle, tasks: TaskDetail[]): Promise<void> {
+  for (let i = 0; i < 120 && tasks.some((t) => !["done", "blocked", "review", "archived"].includes(t.status)); i++) await sleep(500);
+  while ((busy.get(lead.agent.data.name) ?? 0) > 0) await sleep(400);
+  const settled = tasks.filter((t) => t.status !== "archived");
+  if (!settled.length) return;
+  const names = new Map(bundlesOf(boardId).bundles.map((b) => [b.agent.data.name, b.agent.data.displayName || b.agent.data.name]));
+  await play(boardId, lead, reportPrompt(settled, (p) => names.get(p) ?? p), { report: { tasks: settled.map((t) => t.id) } });
+}
+
+/** What a lead says when its team's work comes back (the demo's model). */
+function teamReport(ids: string[], lead: AgentBundle): string {
+  const names = new Map(lead.team.map((m) => [m.data.name, m.data.displayName || m.data.name]));
+  const lines = ids.map((id) => (state.tasks ?? []).find((t) => t.id === id)).filter((t): t is TaskDetail => !!t)
+    .map((t) => `- **${names.get(t.assignee ?? "") ?? t.assignee}**: ${t.status === "done" ? (t.result ?? "done").split("\n")[0]!.slice(0, 160) : "needs you"}`);
+  return [`Everything's back from the team:`, lines.join("\n"), "Each result is on its task in Tasks. Tell me what to change, or say go and I'll take the next step."].join("\n\n");
 }
 
 function remember(profile: string, content: string): void {
@@ -1007,7 +1063,26 @@ export const demoEngine = {
   }),
   removeLogin: api((id: string) => { demoLogins = demoLogins.filter((x) => x.id !== id); return { logins: demoLogins.map(({ password: _p, ...v }) => v) }; }),
   revealLogin: api((id: string) => { const l = demoLogins.find((x) => x.id === id); if (!l) throw new EngineError(404, "No such login", {}); return { username: l.username, password: l.password, host: l.host }; }),
-  tasks: api((boardId: string): TasksView => {
+  /** The team's work, as the engine reads it from Hermes' board (engine/teamWork.ts), from the simulated tasks. */
+  work: api((boardId: string): WorkView => {
+    const { tasks } = demoEngine.tasksNow(boardId);
+    const work = new Map(tasks.flatMap((t) => {
+      const w = (state.tasks ?? []).find((x) => x.id === t.id)?.work;
+      return w ? [[t.id, w] as const] : [];
+    }));
+    return { boardId, items: workItems(tasks, work, Date.now()) };
+  }),
+  /** "New chat": the simulated agent has no memory to forget; the next message starts a new conversation. */
+  newChat: api((boardId: string, agentNodeId: string) => {
+    requireBoard(boardId);
+    state.conversations ??= {};
+    const id = `${boardId}/${agentNodeId}`;
+    state.conversations[id] = (state.conversations[id] ?? 0) + 1;
+    save();
+    return { conversation: `mcbot:${boardId}:${agentNodeId}:c${state.conversations[id]}` };
+  }),
+  /** The board's tasks right now (`tasks` without the engine's delay). */
+  tasksNow: (boardId: string): TasksView => {
     const team = teamOf(requireBoard(boardId));
     state.tasks ??= boardId === SEED_BOARD.id ? seedTasks() : [];
     // As the engine (engine/kanban.ts readTasks): a task made on a board stays on that board.
@@ -1015,7 +1090,8 @@ export const demoEngine = {
       ? (t as { board?: string }).board === boardId
       : boardId === SEED_BOARD.id && (t.assignee === null || team.has(t.assignee) || (t.createdBy !== null && team.has(t.createdBy)))));
     return { tasks: tasks.map((t) => taskView(t, team)).sort((a, b) => b.createdAt - a.createdAt), gateway: true };
-  }),
+  },
+  tasks: api((boardId: string): TasksView => demoEngine.tasksNow(boardId)),
   task: api((boardId: string, id: string): TaskDetail => taskView(findTask(id), teamOf(requireBoard(boardId)))),
   createTask: api((boardId: string, input: { title: string; body: string; assignee: string | null; by: string; parents?: string[]; goal?: boolean }): TaskView => {
     const team = teamOf(requireBoard(boardId));

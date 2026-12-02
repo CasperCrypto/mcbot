@@ -19,7 +19,7 @@ import { compile, resolveGraph, type AgentBundle } from "../src/compile";
 import { updateChecker } from "./updates";
 import { askForPlan, plannerModel } from "./builder";
 import { PlanChoicesSchema, type HarnessPlan } from "../src/harness/plan";
-import type { AgentMemoryView, GuestView, BoardExport, BoardInfo, CompileResponse, Diagnostics, FsListing, FsPreview, FsRoot, Health, HermesInfo, AgentSchedules, LearnExport, LearnView, SignInView, UpdateView, SetupDetect, SetupState, TaskAction, TaskDetail, TasksView, TaskView } from "../src/contracts/api";
+import type { AgentMemoryView, GuestView, BoardExport, BoardInfo, CompileResponse, Diagnostics, FsListing, FsPreview, FsRoot, Health, HermesInfo, AgentSchedules, LearnExport, LearnView, SignInView, UpdateView, SetupDetect, SetupState, TaskAction, TaskDetail, TasksView, TaskView, WorkView } from "../src/contracts/api";
 import { writeExport } from "./boardFiles";
 import { isHermesHome, readSetup } from "./harnessDisk";
 import { HermesSync } from "./hermesSync";
@@ -36,7 +36,10 @@ import { MemoryConflict, readMemory, readSessions, readTaskWork, writeMemory } f
 import { JOB_ID_RE, createScheduleArgv, readSchedules, scheduleActionArgv } from "./schedules";
 import { SEED_ARGV, SKILL_ID_RE, SKILL_NAME_RE, addSkillArgv, bundledSeeded, installArgv, installedSkills, listLibrary, parseSkillSearch, profileSkills, searchSkillsArgv, skillSources, uninstallArgv, updateArgv } from "./skills";
 import { PLUGIN_NAME_RE, disablePluginArgv, enablePluginArgv, installPluginArgv, listPluginCatalog, listPluginsArgv, parsePluginList, removePluginArgv } from "./plugins";
-import { TASK_ID_RE, actionArgv, boardTenant, createArgv, kanbanError, readTask, readTasks, runKanban } from "./kanban";
+import { DISPATCH_ARGV, TASK_ID_RE, actionArgv, boardTenant, createArgv, kanbanError, readTask, readTasks, runKanban } from "./kanban";
+import { TeamWork } from "./teamWork";
+import { Conversations } from "./conversations";
+import { reportPrompt } from "../src/harness/teamWork";
 import { envEntriesFor, hasLiveChannel, resolveEntries, writeProfileKeys } from "./profileEnv";
 import { MediaError, mediaFile } from "./media";
 import { BOARD_ID_RE, BoardRelay, LooseGraph } from "./relay";
@@ -227,6 +230,14 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
     for (const [ws, m] of eventSockets) if ((!m || m.role === "edit") && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ harness: c }));
   });
   if (cfg.managedRoot) hermesSync.start();
+  /** The team's work on Hermes' board, to the host's windows and teammates' (never a guest's). */
+  const publishWork = (view: WorkView) => {
+    const frame = `event: work\ndata: ${JSON.stringify(view)}\n\n`;
+    for (const [res, m] of sse) if (!m || m.role === "edit") res.write(frame);
+    for (const [ws, m] of eventSockets) if ((!m || m.role === "edit") && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ work: view }));
+  };
+  /** Which conversation each agent's chat continues (Hermes' X-Hermes-Session-Key). */
+  const conversations = new Conversations(join(cfg.workspace, "conversations.json"));
 
   const requireBoard = async (id: unknown): Promise<string> => {
     if (typeof id !== "string" || !BOARD_ID_RE.test(id) || !(await relay.exists(id))) throw new HttpError(404, `no board ${String(id)}`);
@@ -309,6 +320,117 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
   onBoardSaved = (boardId) => {
     void readManifest(cfg.hermesHome).then((m) => { if (m?.graphId === boardId) void syncAgents(); }).catch(() => undefined);
   };
+
+  /**
+   * Start one of an agent's runs, as a person's message or McBot's own report-back (engine/teamWork.ts):
+   * the agent must be compiled as the board is now (a guest's or a report's run compiles quietly, they
+   * can't press Compile), within its daily budget, and it gets what is true right now about its tasks.
+   * Every run of an agent's chat continues its conversation (engine/conversations.ts).
+   */
+  const startAgentRun = async (o: { boardId: string; agentNodeId: string; prompt: string; who: Member | null; report?: { tasks: string[] }; conversation?: string }): Promise<string> => {
+    const { who } = o;
+    const quiet = who?.role === "chat" || !!o.report;
+    const boardId = await requireBoard(o.boardId);
+    const { bundles, issues } = await bundlesOf(boardId);
+    const bundle = bundles.find((b) => b.agent.id === o.agentNodeId);
+    if (!bundle) throw new HttpError(404, "no such agent on this board");
+    const agentName = bundle.agent.data.displayName || bundle.agent.data.name;
+    let drift = await compileBoard(boardId, true);
+    if (!drift.ok) throw new HttpError(409, who?.role === "chat" ? `${agentName} isn't ready right now. Ask ${await hostName()} to check it.` : "The board has errors; fix them before running.", who?.role === "chat" ? {} : { issues });
+    const dir = `profiles/${bundle.agent.data.name}/`;
+    let stale = drift.report.changes.filter((c) => c.path.startsWith(dir) && c.status !== "unchanged");
+    // A guest can't compile: their question uses the board as it is now, as the host's would. Nor can a report.
+    if (stale.length && quiet) {
+      const done = await compileBoard(boardId, false);
+      if (!done.ok) throw new HttpError(409, `${agentName} isn't ready right now. Ask ${await hostName()} to check it.`);
+      drift = await compileBoard(boardId, true);
+      stale = drift.ok ? drift.report.changes.filter((c) => c.path.startsWith(dir) && c.status !== "unchanged") : stale;
+    }
+    if (stale.length) throw new HttpError(409, `The board changed since ${bundle.agent.data.name} was last compiled. Compile, then run.`, { stale: stale.map((c) => c.path) });
+    if (!(await findHermes())) throw new HttpError(503, "The engine is not set up yet");
+    // A daily budget stops the runs McBot starts once today's (UTC) spend reaches it.
+    const limit = bundle.agent.data.dailyBudgetUsd ?? 0;
+    if (limit > 0) {
+      const name = bundle.agent.data.name;
+      const [b] = buildCostReport([{ profile: name, agentNodeId: bundle.agent.id, sessions: readSessions(cfg.hermesHome, name), dailyBudgetUsd: limit }], [], bundle.models).budgets;
+      if (b?.state === "over") throw new HttpError(409, `${bundle.agent.data.displayName || name} reached today's budget ($${b.spentTodayUsd.toFixed(2)} of $${limit.toFixed(2)}). Raise it to keep going.`, { budget: b });
+    }
+    // What is true right now about this agent's tasks, which run in sessions of their own
+    // (src/harness/liveContext.ts). A guest's run carries none of the board's work.
+    let instructions: string | undefined;
+    if (who?.role !== "chat") {
+      const profile = bundle.agent.data.name;
+      const tasks = readTasks(cfg.hermesHome, await teamOf(boardId), boardId);
+      const saved = Object.values(await secrets.env());
+      const work = new Map(tasks.filter((t) => t.assignee === profile && t.status === "running")
+        .map((t) => [t.id, readTaskWork(cfg.hermesHome, profile, t.id, (x) => redact(x, saved))] as const)
+        .filter((e): e is readonly [string, NonNullable<typeof e[1]>] => !!e[1]));
+      const names = new Map(bundles.map((b) => [b.agent.data.name, b.agent.data.displayName || b.agent.data.name]));
+      instructions = liveContext({ profile, tasks, work, nameOf: (w) => names.get(w) ?? w, now: Date.now() }) ?? undefined;
+    }
+    const conversation = o.conversation ?? (await conversations.key(boardId, bundle.agent.id, who?.role === "chat" ? who.id : undefined));
+    return runner.start({
+      boardId, agentNodeId: bundle.agent.id, profile: bundle.agent.data.name, prompt: o.prompt, ...(instructions ? { instructions } : {}),
+      toolNodes: bundle.tools.map((t) => ({ id: t.id, name: t.data.name })), models: bundle.models,
+      env: envEntriesFor(bundle),
+      conversation,
+      ...(o.report ? { report: o.report } : {}),
+      ...(who ? { by: { id: who.id, name: who.name } } : {}),
+    });
+  };
+
+  /**
+   * The team's work, live, and the loop back to the person (engine/teamWork.ts). Boards and their teams are
+   * read again at most every few seconds; saved key values are hidden from what agents wrote.
+   */
+  let teamCache: { at: number; boards: { boardId: string; team: Map<string, string> }[]; saved: string[] } | null = null;
+  const teamBoards = async () => {
+    if (teamCache && Date.now() - teamCache.at < 5000) return teamCache;
+    const boards: { boardId: string; team: Map<string, string> }[] = [];
+    for (const b of await relay.list()) {
+      const team = await teamOf(b.id).catch(() => new Map<string, string>());
+      if (team.size) boards.push({ boardId: b.id, team });
+    }
+    teamCache = { at: Date.now(), boards, saved: Object.values(await secrets.env().catch(() => ({}))) };
+    return teamCache;
+  };
+  const teamWork = new TeamWork({
+    root: cfg.hermesHome,
+    file: join(cfg.workspace, "handoffs.json"),
+    store,
+    boards: async () => (await teamBoards()).boards,
+    isBusy: (profile) => runner.isBusy(profile),
+    hide: (text) => redact(text, teamCache?.saved ?? []),
+    publish: publishWork,
+    // A handed-out task starts now, not at the gateway's next tick; only on McBot's own root, and only while
+    // its gateway runs (a task waits for it otherwise, as before: wakeDispatcher starts it).
+    ...(cfg.managedRoot ? {
+      dispatch: async () => {
+        const found = await findHermes();
+        if (!found) return;
+        if (!(await gatewayStatus(cfg.hermesHome)).running) return wakeDispatcher();
+        const r = await runKanban(await prepareHermes(found, cfg.hermesHome), cfg.hermesHome, [...DISPATCH_ARGV]);
+        if (r.code !== 0) console.error(`[engine] tasks: dispatch: ${kanbanError(r)}`);
+      },
+    } : {}),
+    report: async (r, tasks) => {
+      const { bundles } = await bundlesOf(r.boardId);
+      const names = new Map(bundles.map((b) => [b.agent.data.name, b.agent.data.displayName || b.agent.data.name]));
+      const who = r.by ? await sharing.byId(r.by.id) : null;
+      // A guest who left gets no report: their work stays on the board.
+      if (r.by && !who) return "drop";
+      try {
+        return await startAgentRun({
+          boardId: r.boardId, agentNodeId: r.agentNodeId, prompt: reportPrompt(tasks, (p) => names.get(p) ?? p), who,
+          report: { tasks: tasks.map((t) => t.id) }, ...(r.conversation ? { conversation: r.conversation } : {}),
+        });
+      } catch (err) {
+        console.error(`[engine] team work: ${r.profile} could not report back yet: ${(err as Error).message}`);
+        return null;
+      }
+    },
+  });
+  teamWork.start();
 
   const routes: Record<string, (req: IncomingMessage, url: URL) => Promise<unknown>> = {
     "GET /api/health": async (): Promise<Health> => {
@@ -488,52 +610,17 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
         if (body.boardId !== who.boardId || !(await guestAgents(who)).some((a) => a.id === body.agentNodeId)) throw new HttpError(403, "You can't chat with that agent");
         if ((await store.list(who.boardId)).some((r) => r.by === who.id && r.status === "running")) throw new HttpError(409, "Wait for the answer, then ask again.");
       }
-      const boardId = await requireBoard(body.boardId);
-      const { bundles, issues } = await bundlesOf(boardId);
-      const bundle = bundles.find((b) => b.agent.id === body.agentNodeId);
-      if (!bundle) throw new HttpError(404, "no such agent on this board");
-      const agentName = bundle.agent.data.displayName || bundle.agent.data.name;
-      let drift = await compileBoard(boardId, true);
-      if (!drift.ok) throw new HttpError(409, who?.role === "chat" ? `${agentName} isn't ready right now. Ask ${await hostName()} to check it.` : "The board has errors; fix them before running.", who?.role === "chat" ? {} : { issues });
-      const dir = `profiles/${bundle.agent.data.name}/`;
-      let stale = drift.report.changes.filter((c) => c.path.startsWith(dir) && c.status !== "unchanged");
-      // A guest can't compile: their question uses the board as it is now, as the host's would.
-      if (stale.length && who?.role === "chat") {
-        const done = await compileBoard(boardId, false);
-        if (!done.ok) throw new HttpError(409, `${agentName} isn't ready right now. Ask ${await hostName()} to check it.`);
-        drift = await compileBoard(boardId, true);
-        stale = drift.ok ? drift.report.changes.filter((c) => c.path.startsWith(dir) && c.status !== "unchanged") : stale;
-      }
-      if (stale.length) throw new HttpError(409, `The board changed since ${bundle.agent.data.name} was last compiled. Compile, then run.`, { stale: stale.map((c) => c.path) });
-      if (!(await findHermes())) throw new HttpError(503, "The engine is not set up yet");
-      // A daily budget stops the runs McBot starts once today's (UTC) spend reaches it.
-      const limit = bundle.agent.data.dailyBudgetUsd ?? 0;
-      if (limit > 0) {
-        const name = bundle.agent.data.name;
-        const [b] = buildCostReport([{ profile: name, agentNodeId: bundle.agent.id, sessions: readSessions(cfg.hermesHome, name), dailyBudgetUsd: limit }], [], bundle.models).budgets;
-        if (b?.state === "over") throw new HttpError(409, `${bundle.agent.data.displayName || name} reached today's budget ($${b.spentTodayUsd.toFixed(2)} of $${limit.toFixed(2)}). Raise it to keep going.`, { budget: b });
-      }
-      // What is true right now about this agent's tasks, which run in sessions of their own
-      // (src/harness/liveContext.ts). A guest's run carries none of the board's work.
-      let instructions: string | undefined;
-      if (who?.role !== "chat") {
-        const profile = bundle.agent.data.name;
-        const tasks = readTasks(cfg.hermesHome, await teamOf(boardId), boardId);
-        const saved = Object.values(await secrets.env());
-        const work = new Map(tasks.filter((t) => t.assignee === profile && t.status === "running")
-          .map((t) => [t.id, readTaskWork(cfg.hermesHome, profile, t.id, (x) => redact(x, saved))] as const)
-          .filter((e): e is readonly [string, NonNullable<typeof e[1]>] => !!e[1]));
-        const names = new Map(bundles.map((b) => [b.agent.data.name, b.agent.data.displayName || b.agent.data.name]));
-        instructions = liveContext({ profile, tasks, work, nameOf: (w) => names.get(w) ?? w, now: Date.now() }) ?? undefined;
-      }
-      const runId = await runner.start({
-        boardId, agentNodeId: bundle.agent.id, profile: bundle.agent.data.name, prompt: body.prompt, ...(instructions ? { instructions } : {}),
-        toolNodes: bundle.tools.map((t) => ({ id: t.id, name: t.data.name })), models: bundle.models,
-        env: envEntriesFor(bundle),
-        ...(who ? { by: { id: who.id, name: who.name } } : {}),
-      });
-      return { runId };
+      return { runId: await startAgentRun({ boardId: body.boardId, agentNodeId: body.agentNodeId, prompt: body.prompt, who }) };
     },
+    /** "New chat": the agent's next message starts a new conversation (engine/conversations.ts). */
+    "POST /api/conversations/new": async (req) => {
+      const body = parse(z.object({ boardId: z.string(), agentNodeId: z.string() }), await json(req));
+      const boardId = await requireBoard(body.boardId);
+      if (!(await bundlesOf(boardId)).bundles.some((b) => b.agent.id === body.agentNodeId)) throw new HttpError(404, "no such agent on this board");
+      return { conversation: await conversations.fresh(boardId, body.agentNodeId) };
+    },
+    /** The team's work on Hermes' board, live (engine/teamWork.ts); windows then follow `event: work`. */
+    "GET /api/work": async (_req, url): Promise<WorkView> => teamWork.view(await requireBoard(url.searchParams.get("boardId"))),
 
     // ---- skills and connectors: Hermes' own library, per agent (this computer only) ----
     "GET /api/skills": async (_req, url) => {
@@ -802,7 +889,10 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
       const id = (JSON.parse(out) as { id?: string }).id ?? "";
       const task = readTask(cfg.hermesHome, id, team);
       if (!task) throw new HttpError(500, "Hermes did not create the task");
-      if (task.assignee) wakeDispatcher();
+      if (task.assignee) {
+        wakeDispatcher();
+        teamWork.nudge();
+      }
       return task;
     },
     "POST /api/tasks/act": async (req): Promise<TaskDetail> => {
@@ -826,7 +916,10 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
       await kanban(actionArgv(body.id, action as TaskAction, body.by));
       const task = readTask(cfg.hermesHome, body.id, team);
       if (!task) throw new HttpError(404, "no such task");
-      if (task.assignee && ["ready", "todo"].includes(task.status)) wakeDispatcher();
+      if (task.assignee && ["ready", "todo"].includes(task.status)) {
+        wakeDispatcher();
+        teamWork.nudge();
+      }
       return task;
     },
 
@@ -1425,6 +1518,7 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
     store,
     close: async () => {
       hermesSync.stop();
+      teamWork.stop();
       tunnel?.stop();
       for (const res of sse.keys()) res.end();
       for (const ws of eventSockets.keys()) ws.terminate();

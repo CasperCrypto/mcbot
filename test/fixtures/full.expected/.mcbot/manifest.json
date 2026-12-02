@@ -8,8 +8,8 @@
   "files": [
     {
       "path": "profiles/researcher/SOUL.md",
-      "sha256": "7afe7ceaaeb296c20e091eff24bcde51cba8ce63520b2ad2a85b88c4afd81b26",
-      "bytes": 778
+      "sha256": "ea3b7f2743c9937ecd6353cc11f31b66be2b40f31ed2ce22df24325f5dcd76ac",
+      "bytes": 1188
     },
     {
       "path": "profiles/researcher/config.yaml",
@@ -23,8 +23,8 @@
     },
     {
       "path": "profiles/researcher/skills/mcbot/mcbot-studio/SKILL.md",
-      "sha256": "d6e6e9f5720c2bb6a0a34f693a0550950d3191d8b793f1054f08d62bceb5d967",
-      "bytes": 7565
+      "sha256": "efc0c969be1b3608c1bce4cacda67fb081eaf3fe45958a39a2206d492cb629b9",
+      "bytes": 8101
     },
     {
       "path": "profiles/researcher/skills/on-call/SKILL.md",
@@ -38,8 +38,8 @@
     },
     {
       "path": "profiles/writer/SOUL.md",
-      "sha256": "d757a76d3323a35f80b40ae4940ef3c68bf64fe52e47ee35992fc25809a92c03",
-      "bytes": 336
+      "sha256": "086e1e2b468055f2cc94dab36ae2d8f9498f30fcab806b924b7370b0bd76fe92",
+      "bytes": 549
     },
     {
       "path": "profiles/writer/config.yaml",

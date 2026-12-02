@@ -74,6 +74,6 @@ export function liveContext(i: LiveContextInput): string | null {
     ...(open.length ? ["Your tasks on the board. Each runs in a session of its own; this chat knows only what is listed here.", ...open.map((t) => line(t, true))] : []),
     ...(done.length ? ["Done in the last day:", ...done.map((t) => line(t, true))] : []),
     ...(given.length ? ["Work you gave to others:", ...given.map((t) => line(t, false))] : []),
-    "When the person asks about this work, answer from this list: what the run is doing, how long it has taken, and that its result will appear on the task in Tasks.",
+    "When the person asks about this work, answer from this list: what the run is doing, how long it has taken, and that its result lands on the task in Tasks; work you handed out comes back to this chat when it is done.",
   ].join("\n");
 }

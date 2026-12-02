@@ -23,6 +23,7 @@ import { Picker } from "../Picker";
 import { agentLabel, agentOptions } from "../lib/agentOptions";
 import { runError } from "../lib/runError";
 import { stepOf } from "../lib/runStep";
+import { useTeamWork, workStep } from "../lib/teamWork";
 
 const DAY = 86_400_000;
 
@@ -239,7 +240,8 @@ export function HomeView() {
 
   const list = useMemo(() => Object.values(runs).sort((a, b) => b.startedAt - a.startedAt), [runs]);
   const live = list.filter((r) => r.status === "running");
-  const working = (tasks ?? []).filter((t) => t.status === "running");
+  // Tasks agents handed each other, being worked on now, live (lib/teamWork.ts).
+  const { busy: working } = useTeamWork();
   const since = Date.now() - DAY;
 
   const app = useApp.getState();
@@ -373,13 +375,13 @@ export function HomeView() {
                   <button className="icon-btn sm" aria-label={`Stop ${nameOf(r.profile)}`} data-tip="Stop" onClick={() => void stopRun(r.runId)}><Square size={10} /></button>
                 </div>
               ))}
-              {working.map((t) => (
-                <div key={t.id} className="home-row">
-                  <button className="home-row-main" onClick={() => app.showTask(t.id)}>
-                    <AgentFace seed={t.assignee ?? "task"} size={28} status="running" />
+              {working.map((w) => (
+                <div key={w.taskId} className="home-row" data-testid="home-task">
+                  <button className="home-row-main" onClick={() => app.showTask(w.taskId)}>
+                    <AgentFace seed={w.profile ?? "task"} size={28} status="running" />
                     <span className="grow" style={{ display: "grid", gap: 1 }}>
-                      <span className="title ellipsis">{t.title}</span>
-                      <span className="sub ellipsis">{nameOf(t.assignee)} · task</span>
+                      <span className="title ellipsis">{w.title}</span>
+                      <span className="sub ellipsis">{nameOf(w.profile)} · {workStep(w)}</span>
                     </span>
                   </button>
                 </div>

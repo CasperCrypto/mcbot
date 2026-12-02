@@ -83,6 +83,46 @@ describe.skipIf(!E2E)("a team through Hermes' kanban", () => {
       await new Promise((r) => setTimeout(r, 1000));
     }
     expect(task).toMatchObject({ assignee: "writer", agentNodeId: "n-writer", createdBy: "lead", status: "done", result: "Drafted the post" });
+    // The lead's chat shows the hand-off, and the board's live work has the task.
+    expect(events.find((e) => e.type === "run.handoff")).toMatchObject({ taskId: task!.id, title: "Draft the launch post", assignee: "writer" });
+    expect((await api<{ items: { taskId: string; status: string }[] }>("/api/work?boardId=launch")).items).toContainEqual(expect.objectContaining({ taskId: task!.id }));
+
+    // Once the writer is done, McBot runs the lead again in the same conversation with what came of it.
+    let report: { runId: string; report?: { tasks: string[] }; conversation?: string; status: string; prompt: string } | undefined;
+    for (const end = Date.now() + 120_000; Date.now() < end;) {
+      report = (await api<typeof report[]>("/api/runs?boardId=launch")).find((r) => r?.report?.tasks.includes(task!.id));
+      if (report && report.status !== "running") break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    expect(report).toMatchObject({ status: "succeeded", conversation: "mcbot:launch:n-lead", report: { tasks: [task!.id] } });
+    expect(report!.prompt).toContain('"Draft the launch post"');
+    expect(report!.prompt).toContain("Drafted the post");
+    // Hermes gave the report run the conversation so far: the lead's first message is in its history.
+    const asked = stub.requests.filter((r) => (r.messages ?? []).some((m) => typeof m.content === "string" && m.content.includes("settled:")));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(JSON.stringify(asked.at(-1)!.messages)).toContain("Draft the launch post");
+  }, 600_000);
+
+  it("keeps one conversation per agent's chat until New chat", async () => {
+    const send = async (prompt: string) => {
+      const { runId } = await api<{ runId: string }>("/api/runs", { boardId: "launch", agentNodeId: "n-writer", prompt });
+      for (const end = Date.now() + 240_000; Date.now() < end;) {
+        const events = await api<RunEvent[]>(`/api/runs/${runId}`);
+        if (events.some((e) => e.type === "run.finished")) return events;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      throw new Error("the run did not finish");
+    };
+    const lastAsk = (q: string) => [...stub.requests].reverse().find((r) => JSON.stringify(r.messages ?? []).includes(q))!;
+    await send("My favourite colour is teal.");
+    await send("what is 2+2");
+    // The second message reaches the model with the first one before it.
+    expect(JSON.stringify(lastAsk("what is 2+2").messages)).toContain("My favourite colour is teal.");
+    const fresh = await api<{ conversation: string }>("/api/conversations/new", { boardId: "launch", agentNodeId: "n-writer" });
+    expect(fresh.conversation).toBe("mcbot:launch:n-writer:c1");
+    const events = await send("Start over: what is 2+2");
+    expect(events.find((e) => e.type === "run.started")).toMatchObject({ conversation: "mcbot:launch:n-writer:c1" });
+    expect(JSON.stringify(lastAsk("Start over: what is 2+2").messages)).not.toContain("My favourite colour is teal.");
   }, 600_000);
 
   it("schedules the writer; Hermes stores it, runs it on request, and pauses and removes it", async () => {

@@ -3,7 +3,7 @@ import { FrameStrip } from "./shell/WindowControls";
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from "react";
 import type { AgentNode } from "../contracts/graph";
 import { compileBoard, refreshDrift, runAgent } from "./actions";
-import { DEMO, engine, REMOTE, subscribeHarness, subscribeRunEvents } from "./lib/engine";
+import { DEMO, engine, REMOTE, subscribeHarness, subscribeRunEvents, subscribeWork } from "./lib/engine";
 import { openExternal } from "./lib/open";
 import { Boundary } from "./shell/Boundary";
 import { HermesSheet } from "./shell/HermesSheet";
@@ -351,6 +351,19 @@ export function App() {
   }, [setHealth, setBoards, setBoard]);
 
   useEffect(() => subscribeRunEvents(applyEvent), [applyEvent]);
+  // The team's work on Hermes' board, live: asked once per board, then followed (the demo is asked on a timer).
+  useEffect(() => subscribeWork((v) => useApp.getState().setWork(v)), []);
+  useEffect(() => {
+    if (!boardId || !engineUp) return;
+    let alive = true;
+    const ask = () => void engine.work(boardId).then((v) => { if (alive) useApp.getState().setWork(v); }).catch(() => undefined);
+    ask();
+    const timer = DEMO ? setInterval(ask, 1000) : undefined;
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [boardId, engineUp]);
   // Changes made in Hermes (the CLI, an agent, another editor) reach the board by themselves; say so.
   useEffect(() => subscribeHarness((c) => {
     const app = useApp.getState();
