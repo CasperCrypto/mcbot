@@ -157,7 +157,7 @@ export const AgentDataSchema = z.object({
   approvals: ApprovalModeSchema.nullish(),
   /**
    * Commands it may never run, as case-insensitive globs ("git push --force*"): `approvals.deny`,
-   * which Hermes checks before anything else, even when the agent never asks (tools/approval_floors.py).
+   * which Hermes checks before anything else, even when the agent never asks (approval/floors.py).
    */
   neverRun: z.array(z.string().trim().min(1).max(200)).max(50).nullish(),
   /**

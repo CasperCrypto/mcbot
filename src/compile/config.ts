@@ -19,7 +19,7 @@ export function providerRef(model: ModelNode): string {
 
 /**
  * Hermes registers MCP tools as mcp__<server>__<tool>, each part with
- * [^A-Za-z0-9_] folded to "_" (tools/mcp_tool_schema.py mcp_prefixed_tool_name).
+ * [^A-Za-z0-9_] folded to "_" (tools/mcp/schema.py mcp_prefixed_tool_name).
  * The single-underscore form in Hermes' user docs is stale.
  */
 export function mcpToolPrefix(toolName: string): string {
@@ -45,7 +45,7 @@ export function mcpServerEntry(tool: ToolData): Record<string, unknown> {
 }
 
 /**
- * Which of a server's tools reach the model (tools/mcp_tool_registration.py:251-265: `include` is a
+ * Which of a server's tools reach the model (tools/mcp/registration.py:276-288: `include` is a
  * whitelist, `exclude` a blacklist, exact names or fnmatch globs, include wins). Written only when set.
  */
 function toolFilter(tool: ToolData): Record<string, unknown> {
@@ -137,7 +137,7 @@ export function renderConfig(graph: Graph, bundle: AgentBundle): string {
   if (bundle.agent.data.reasoning) agent.reasoning_effort = bundle.agent.data.reasoning;
   if (Object.keys(agent).length) doc.agent = agent;
   // When it asks before a risky command (tools/approval_context.py `_VALID_MODES`; unset = Hermes' "smart").
-  // …and what it may never run (tools/approval_floors.py `approvals.deny`, checked before any bypass).
+  // …and what it may never run (approval/floors.py `approvals.deny`, checked before any bypass).
   const approvals: Record<string, unknown> = {};
   if (bundle.agent.data.approvals) approvals.mode = bundle.agent.data.approvals;
   const neverRun = [...new Set((bundle.agent.data.neverRun ?? []).map((c) => c.trim()).filter(Boolean))];

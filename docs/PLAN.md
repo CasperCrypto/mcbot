@@ -47,7 +47,7 @@ install McBot, trust it and keep it up to date.
    say "Signature not found for the updater JSON"), and "Update available" in the app.
 5. **Signing (decision 2).** Apple Developer ID with notarization, and a Windows
    signature, remove the one-time "Open Anyway" and "Run anyway" warnings.
-6. ● **Engine sync.** `hermes/` is on the v0.23.1 release; every patch and every cited source line re-checked.
+6. ● **Engine sync.** `hermes/` is on the v0.23.6 release; every patch and every cited source line re-checked.
 7. **Tests on every pull request.** ● `ci.yml` runs the tests, the typecheck
    and both builds on every PR. ● `smoke.yml` runs the built engine, first-launch preparation
    and a real agent run on macOS, Windows and Linux.

@@ -132,6 +132,8 @@ export const MediaNodeView = memo(function MediaNodeView({ data }: NodeProps<Flo
 
 export const ChannelNodeView = memo(function ChannelNodeView({ data }: NodeProps<FlowNode>) {
   const c = data.node.data as ChannelData;
+  // Undefined for a platform Hermes stopped shipping: a board loads loosely and must still draw.
+  const platform = CHANNEL_PLATFORMS[c.platform] as (typeof CHANNEL_PLATFORMS)[keyof typeof CHANNEL_PLATFORMS] | undefined;
   const n = c.allowedUsers.length;
   return (
     <div className={`node node-compact${data.hasError ? " has-error" : ""}`}>
@@ -139,8 +141,8 @@ export const ChannelNodeView = memo(function ChannelNodeView({ data }: NodeProps
       <Handle type="target" position={Position.Left} id="in" />
       <LogoTile logo={nodeLogo(data.node)} kind="channel"><Send size={15} /></LogoTile>
       <div className="grow">
-        <div className="label ellipsis">{c.label || CHANNEL_PLATFORMS[c.platform].label}</div>
-        <div className="sub ellipsis">{CHANNEL_PLATFORMS[c.platform].allowedUsersEnv ? (n ? `${n} allowed` : "nobody allowed yet") : CHANNEL_PLATFORMS[c.platform].label}</div>
+        <div className="label ellipsis">{c.label || platform?.label || c.platform}</div>
+        <div className="sub ellipsis">{!platform ? "not in Hermes any more" : platform.allowedUsersEnv ? (n ? `${n} allowed` : "nobody allowed yet") : platform.label}</div>
       </div>
     </div>
   );

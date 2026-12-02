@@ -59,7 +59,8 @@ describe.skipIf(!E2E)("a team through Hermes' kanban", () => {
     const root = join(workspace, "hermes", "profiles");
     expect(readFileSync(join(root, "lead", "config.yaml"), "utf8")).toContain("    - kanban\n");
     expect(readFileSync(join(root, "lead", "SOUL.md"), "utf8")).toContain("- `writer`: Writes the posts.\n");
-    expect(readFileSync(join(root, "writer", "config.yaml"), "utf8")).not.toContain("platform_toolsets");
+    // The writer hands nothing on: no kanban tools (McBot's api_server surface is always pinned, so the list is there).
+    expect(readFileSync(join(root, "writer", "config.yaml"), "utf8")).not.toContain("- kanban\n");
   });
 
   it("the lead hands the writer a task in a run; Hermes dispatches it and the writer finishes it", async () => {

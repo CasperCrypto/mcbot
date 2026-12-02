@@ -361,7 +361,7 @@ export function readHermes(board: { id: string; name: string }, profiles: readon
     const ap = isObj(cfg.approvals) ? cfg.approvals : {};
     const mode = ap.mode === false ? "off" : typeof ap.mode === "string" ? ap.mode.trim().toLowerCase() : "";
     const approvals = (APPROVAL_MODES as readonly string[]).includes(mode) ? (mode as ApprovalMode) : null;
-    // What it may never run: approvals.deny, a list of globs (tools/approval_floors.py).
+    // What it may never run: approvals.deny, a list of globs (approval/floors.py).
     const neverRun = Array.isArray(ap.deny) && ap.deny.every((d) => typeof d === "string") ? (ap.deny as string[]).map((d) => d.trim()).filter(Boolean) : null;
     for (const k of Object.keys(ap)) {
       const shown = (k === "mode" && approvals) || (k === "deny" && neverRun);
