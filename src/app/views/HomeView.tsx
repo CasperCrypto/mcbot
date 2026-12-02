@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronRight, CircleDashed, Clock, Cpu, Hammer, KeyRound, ListChecks, Pause, Play, Plus, RotateCcw, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, BookOpen, Check, ChevronRight, CircleDashed, Clock, Cpu, Hammer, KeyRound, ListChecks, Pause, Play, Plus, RotateCcw, Square, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AgentSchedules, CostReport, TaskView } from "../../contracts/api";
 import type { AgentNode } from "../../contracts/graph";
@@ -19,7 +19,6 @@ import { ApprovalCard } from "../approvals/ApprovalCard";
 import { QuestionCard } from "../approvals/QuestionCard";
 import { agentsWithoutModel, chainOf, modelsOf } from "../lib/models";
 import { useModelHealth } from "../lib/useModelHealth";
-import { nameChosen } from "../lib/identity";
 import { latestRunByAgent } from "../state/store";
 import { REMOTE } from "../lib/engine";
 import { Picker } from "../Picker";
@@ -79,7 +78,7 @@ function Ask({ agents }: { agents: AgentNode[] }) {
     <div className="composer dash-ask" data-testid="home-ask">
       <Picker className="ask-picker" label="Agent" tip="Who to ask" value={agent} onChange={setAgent} options={agentOptions(agents)} testId="home-ask-agent" />
       <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} data-testid="home-ask-input"
-        placeholder={mode === "ask" ? `Ask ${who} anything…` : `Give ${who} a task…`}
+        placeholder={mode === "ask" ? `Ask ${who}…` : `Task for ${who}…`}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
       <div className="ask-mode"><Segmented value={mode} onChange={setMode} options={[{ value: "ask", label: "Ask" }, { value: "task", label: "Task" }]} /></div>
       <button className="send" aria-label="Send" disabled={!text.trim() || busy} onClick={() => void send()}><ArrowUp size={16} /></button>
@@ -171,7 +170,7 @@ function Schedules({ agents }: { agents: AgentNode[] }) {
           <div className="row"><span className="grow" /><button className="btn sm primary" disabled={!prompt.trim() || (preset === "custom" && !custom.trim())} onClick={() => void add()} data-testid="schedule-create">Schedule</button></div>
         </div>
       )}
-      {jobs.length === 0 && !adding ? <div className="home-empty">Nothing scheduled</div> : jobs.map((j) => (
+      {jobs.map((j) => (
         <div key={j.id} className="home-row schedule-row" data-enabled={j.enabled}>
           <div className="home-row-main" data-tip={j.lastError ?? undefined}>
             <AgentFace seed={j.profile} size={30} status={j.lastStatus === "error" ? "failed" : null} />
@@ -187,62 +186,6 @@ function Schedules({ agents }: { agents: AgentNode[] }) {
           </span>
         </div>
       ))}
-    </section>
-  );
-}
-
-const STARTED = "mcbot.getting-started.hidden";
-const hiddenStart = (): boolean => {
-  try {
-    return localStorage.getItem(STARTED) === "1";
-  } catch {
-    return false;
-  }
-};
-
-/** First steps, in order, each with the one action that does it. Hides when done or dismissed. */
-function GettingStarted({ agents, keys, runs, silent }: { agents: AgentNode[]; keys: string[] | null; runs: number; silent: number }) {
-  const { boardId, graph } = useBoard();
-  const drift = useApp((s) => s.drift);
-  const health = useApp((s) => s.health);
-  const app = useApp.getState();
-  const [hidden, setHidden] = useState(hiddenStart);
-  const [all, setAll] = useState(false);
-  const identity = useApp((s) => s.identity);
-  const noModel = agentsWithoutModel(graph);
-  const missingKeys = modelsOf(graph).filter((m) => m.data.endpoint === "cloud" && m.data.apiKeyEnv && keys && !keys.includes(m.data.apiKeyEnv));
-  const steps = [
-    { id: "agents", label: "Add your agents", done: agents.length > 0, action: { label: "Pick a team", run: () => app.setTeamsOpen(true) } },
-    { id: "knowledge", label: "Tell them about your business", done: briefHasContent(graph.brief), action: { label: "Write it", run: () => app.setKnowledgeOpen(true) } },
-    { id: "model", label: "Give them a model", sub: noModel.length ? `${noModel.length} without one` : missingKeys.length ? "A key is missing" : silent ? "Its server isn't answering" : undefined, done: agents.length > 0 && noModel.length === 0 && missingKeys.length === 0 && silent === 0, action: { label: "Add model", run: () => app.openSettings(missingKeys.length && !noModel.length ? "keys" : "models") } },
-    { id: "engine", label: "Prepare the engine", done: !!health?.hermes.found, action: { label: "Prepare", run: () => app.openSettings("engine") } },
-    { id: "compile", label: "Compile", done: agents.length > 0 && drift === 0, action: { label: "Compile", run: () => void compileBoard(boardId) } },
-    { id: "ask", label: "Ask an agent something", done: runs > 0, action: { label: "Ask", run: () => agents[0] && app.openChat(agents[0].id) } },
-    ...(nameChosen(identity) ? [] : [{ id: "name", label: "Add your name", done: false, action: { label: "Add", run: () => app.openSettings("you") } }]),
-    ...(REMOTE ? [] : [{ id: "invite", label: "Invite a teammate", done: false, action: { label: "Invite", run: () => app.setShareOpen(true) } }]),
-  ];
-  const required = steps.filter((s) => s.id !== "invite" && s.id !== "name");
-  if (hidden || required.every((s) => s.done)) return null;
-  const next = steps.find((s) => !s.done);
-  const done = steps.filter((s) => s.done).length;
-  return (
-    <section className="widget start-card" data-testid="getting-started">
-      <div className="widget-head">
-        <h2>Get started</h2>
-        <span className="start-progress" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} aria-label={`${done} of ${steps.length} done`}><i style={{ width: `${(done / steps.length) * 100}%` }} /></span>
-        <span className="faint num" style={{ fontSize: 12 }}>{done} of {steps.length}</span><span className="grow" />
-        <button className="icon-btn sm" aria-label="Hide" data-tip="Hide" onClick={() => { try { localStorage.setItem(STARTED, "1"); } catch { /* this session */ } setHidden(true); }}><X size={13} /></button>
-      </div>
-      <ol className="start-steps">
-        {steps.filter((s) => all || s === next).map((s) => (
-          <li key={s.id} data-done={s.done || undefined} data-next={s === next || undefined}>
-            <span className="start-mark">{s.done ? <Check size={12} strokeWidth={3} /> : null}</span>
-            <span className="grow"><span className="title">{s.label}</span>{s.sub && !s.done && <span className="sub"> · {s.sub}</span>}</span>
-            {!s.done && <button className={`btn sm${s === next ? " primary" : " ghost"}`} onClick={s.action.run} data-testid={`start-${s.id}`}>{s.action.label}</button>}
-          </li>
-        ))}
-      </ol>
-      <button className="btn ghost sm start-all" onClick={() => setAll(!all)} aria-expanded={all} data-testid="start-all">{all ? "Fewer" : `All ${steps.length} steps`}</button>
     </section>
   );
 }
@@ -272,7 +215,7 @@ function Notes() {
         <h2>Notes</h2><span className="grow" />
         <button className="icon-btn sm" aria-label="Pin a note" data-tip="Pin a note for the team" onClick={add} data-testid="note-add"><Plus size={14} /></button>
       </div>
-      {pinned.length === 0 ? <div className="home-empty">Nothing pinned</div> : <div className="notes-grid hm-notes">{pinned.map((n) => <StickyNote key={n.id} note={n} />)}</div>}
+      {pinned.length > 0 && <div className="notes-grid hm-notes">{pinned.map((n) => <StickyNote key={n.id} note={n} />)}</div>}
     </section>
   );
 }
@@ -367,6 +310,10 @@ export function HomeView() {
       key: t.id, at: t.createdAt, face: <span className="tile sm agent"><CircleDashed size={14} /></span>, title: t.title, sub: "Nobody has it yet", tone: "",
       action: { label: "Assign", icon: <ListChecks size={12} />, run: () => app.showTask(t.id) }, open: () => app.showTask(t.id),
     })),
+    ...(!briefHasContent(graph.brief) && !REMOTE ? [{
+      key: "brief", at: 0, face: <span className="tile sm agent"><BookOpen size={14} /></span>, title: "Tell your agents about your business", sub: "Every agent reads it", tone: "" as const,
+      action: { label: "Write it", icon: <BookOpen size={12} />, run: () => app.setKnowledgeOpen(true) }, open: () => app.setKnowledgeOpen(true),
+    }] : []),
     ...list.filter((r) => r.status === "failed" && r.startedAt > since).slice(0, 5).map((r): Item => ({
       key: r.runId, at: r.finishedAt ?? r.startedAt, face: <AgentFace seed={r.profile} size={30} status="failed" />, title: r.prompt.split("\n")[0]!.slice(0, 120), sub: `${nameOf(r.profile)}: ${runError(r.error)}`, tone: "fail",
       action: { label: "Retry", icon: <RotateCcw size={12} />, run: () => retry(r) }, open: () => { app.selectRun(r.runId); app.setTab("workflows"); },
@@ -384,21 +331,11 @@ export function HomeView() {
   const needs = inbox.length + asking.length;
   const latest = latestRunByAgent(runs);
   const busyTask = (profile: string) => working.find((t) => t.assignee === profile);
-  const hour = new Date().getHours();
-  const hello = `${hour < 5 || hour >= 18 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon"}${nameChosen(identity) ? `, ${identity.name.split(" ")[0]}` : ""}`;
 
   return (
     <section className="main flush-left">
       <div className="scroll-page home" data-testid="home">
         <div className="home-inner hm">
-          <header className="hm-hello" data-testid="home-hello">
-            <div className="hm-hello-row">
-              <h1>{hello}</h1>
-              <span className="grow" />
-              {today && today.usd > 0 && <button className="btn sm ghost num" onClick={() => app.setTab("cost")} data-tip="Spent today" data-testid="home-spend">{usd(today.usd)}</button>}
-              <button className="btn sm" onClick={() => app.setNewAgentOpen(true)} data-testid="home-new-agent"><Plus size={13} /> Agent</button>
-            </div>
-          </header>
 
           {agents.length === 0 ? (
             // An empty board: the first thing to do is the only thing shown big.
@@ -424,12 +361,11 @@ export function HomeView() {
                   );
                 })}
                 <button className="roster-chip add" onClick={() => app.setNewAgentOpen(true)} data-tip="New agent" aria-label="New agent" data-testid="home-tile-new"><Plus size={15} /></button>
+                {today && today.usd > 0 && <button className="roster-more num" onClick={() => app.setTab("cost")} data-tip="Spent today" data-testid="home-spend">{usd(today.usd)}</button>}
                 <button className="roster-more" onClick={() => app.setTab("graph")}>Board <ChevronRight size={12} /></button>
               </div>
             </>
           )}
-
-          {agents.length > 0 && <GettingStarted agents={agents} keys={keys} runs={list.length} silent={silent.length} />}
 
           {needs > 0 && (
             <section className="hm-section" id="home-inbox" data-testid="home-inbox">
@@ -447,12 +383,9 @@ export function HomeView() {
               ))}
               {inbox.map((i) => (
                 <div key={i.key} className="home-row need-row" data-tone={i.tone}>
-                  <button className="home-row-main" onClick={i.open}>
+                  <button className="home-row-main" onClick={i.open} data-tip={i.sub} data-tip-side="top">
                     {i.face}
-                    <span className="grow" style={{ display: "grid", gap: 1 }}>
-                      <span className="title ellipsis">{i.title}</span>
-                      <span className="sub ellipsis">{i.sub}</span>
-                    </span>
+                    <span className="title ellipsis grow">{i.title}</span>
                   </button>
                   {i.action && <button className="btn sm" onClick={i.action.run}>{i.action.icon}{i.action.label}</button>}
                 </div>

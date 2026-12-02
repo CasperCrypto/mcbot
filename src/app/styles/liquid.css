@@ -1,243 +1,266 @@
 /*
- * Glass windows (loaded last; owner's decision, v6: "like Raycast's menu: just the windows have
- * the glass"). Tokens: styles/tokens.css "Glass windows".
- *   The window is the glass. On macOS it is real: the desktop shows through, blurred
- *   (html[data-glass="native"], set in main.tsx), and the page paints only a tint. Everywhere
- *   else the page paints its own soft wallpaper under the same tint.
- *   Inside, content sits flat on the glass: the workspace is a slightly darker well, cards and
- *   fields a whisper of fill, hairlines divide. No glass on buttons or cards.
- *   What floats (menus, popovers, dialogs, ⌘K, the inspector, the dock) is its own glass window:
- *   lighter, blurred, a crisp 1px specular edge, hairlines inside.
- * Blur only on windows and top-level bars, never inside scrolling lists, cards or board blocks.
- * What is active is a restrained violet tint and inner rim. Only transform and opacity animate.
+ * Native macOS, neutral (loaded last; owner's decision, v7). Tokens: styles/tokens.css "Native macOS".
+ *   The chrome is strictly neutral charcoal. Colour comes only from the desktop behind the window,
+ *   the agents' faces, the kinds' tiles and the brands' marks; the accent (macOS blue by default)
+ *   marks only focus, switches and a selected block.
+ *   On macOS the window is real glass (html[data-glass="native"], set in main.tsx): the desktop shows
+ *   through, blurred, under --window-glass. Everywhere else it is plain charcoal (--window-solid).
+ *   Elements are told apart by a step in fill, never by a 1px outline: fields and the composer are
+ *   recessed, cards and buttons a step up, a selected row a soft grey. 1px edges are only for what
+ *   floats (menus, popovers, dialogs, ⌘K, the inspector, the dock).
+ *   Compact, as a desktop tool is: 28px buttons, 8px corners on controls and rows.
+ * Blur only on what floats, never inside scrolling lists, cards or board blocks.
+ * Only transform and opacity animate.
  */
 
 /* ---------- The window ---------- */
-.app { background: linear-gradient(var(--window-tint-flat), var(--window-tint-flat)), var(--wallpaper); background-attachment: fixed; }
+.app { background: var(--window-solid); }
 html[data-glass="native"], html[data-glass="native"] body, html[data-glass="native"] #root { background: transparent; }
-html[data-glass="native"] .app { background: var(--window-tint); }
-/* On the window's real glass a web blur may find nothing to blur, so what floats is denser there: readable either way. */
+html[data-glass="native"] .app { background: var(--window-glass); }
+/* On the window's real glass a web blur may find nothing to blur, so what floats is denser there. */
 html[data-glass="native"] { --pop: var(--pop-native); --mat-thin: var(--pop-native); --mat-regular: var(--pop-native); --mat-thick: var(--pop-native); }
+.sidebar, .titlebar, .rail { background: transparent; }
 
-/* ---------- The workspace: a darker well in the glass, no box of its own ---------- */
-.main, .main.flush-left { border: 0; border-radius: var(--r-pane); background: var(--pane); box-shadow: var(--pane-edge); }
-.main { margin: 0 8px 8px 0; }
-.main.flush-left { margin-left: 8px; }
+/* ---------- The workspace: one step lighter than the chrome, no edge ---------- */
+.main, .main.flush-left { border: 0; border-radius: var(--r-pane); background: var(--pane); box-shadow: none; }
+.main { margin: 0 6px 6px 0; }
+.main.flush-left { margin-left: 6px; }
 .canvas, .files-layer, .code-terminal, .browser-page { background: transparent; }
 .react-flow__handle { background: var(--block); }
-/* The chat: the thread scrolls between its header and its composer and fades out at both edges, so no
-   text ever passes under a bar and nothing here needs a blur (it works on the window's real glass too). */
+
+/* The chat: the thread scrolls between its header and its composer and fades out at both edges, so no text
+   ever passes under a bar and nothing here needs a blur. */
 .thread-head {
-  height: 52px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
+  height: 48px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
   border-bottom: 0; box-shadow: inset 0 -1px 0 var(--hairline-color);
 }
 .thread-scroll {
-  top: 52px; padding-top: 30px; padding-bottom: 150px; scroll-padding-bottom: 150px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 140px), transparent calc(100% - 92px));
-  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 140px), transparent calc(100% - 92px));
+  top: 48px; padding-top: 24px; padding-bottom: 140px; scroll-padding-bottom: 140px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 130px), transparent calc(100% - 86px));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 130px), transparent calc(100% - 86px));
 }
-.composer, .composer:focus-within {
-  border-radius: 14px; background: var(--fill-2); -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: var(--edge-specular), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+/* Where you type is recessed into the window, no edge around it. */
+.composer, .composer:focus-within, .dash-ask {
+  border: 0; border-radius: 12px; background: var(--recessed); box-shadow: var(--recessed-shadow);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.composer:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgb(var(--tint-rgb) / 0.14), 0 12px 30px -14px rgb(0 0 0 / 0.6); }
-/* Ask bars that sit in a scrolling page never blur: a whisper of fill. */
-.dash-ask, .queue, .knowledge-ask, .memory-ask {
-  -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 14px;
-  background: var(--fill-2); box-shadow: var(--edge-soft);
+.knowledge-ask, .memory-ask, .queue {
+  border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--pop-fallback); box-shadow: var(--edge-pop), var(--drop-float);
 }
-.knowledge-ask, .memory-ask, .queue { background: var(--pop-fallback); box-shadow: var(--edge-specular), var(--drop-float); }
-.dash-ask:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgb(var(--tint-rgb) / 0.1); }
 
-/* ---------- Chrome: title bar, rail and sidebar sit right on the window's glass ---------- */
-.sidebar, .titlebar, .rail { background: transparent; }
-
-/* ---------- Floating windows: lighter glass, a crisp specular edge, hairlines inside ---------- */
+/* ---------- What floats: charcoal glass, a crisp 1px edge, hairlines inside ---------- */
 .palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
 .inspector, .inspector.glass, .side-panel, .side-panel.glass, .live-files.glass, .team-panel, .sheet.glass {
   border: 0; background: var(--pop); -webkit-backdrop-filter: var(--pop-blur); backdrop-filter: var(--pop-blur);
-  box-shadow: var(--edge-specular), var(--drop-float);
+  box-shadow: var(--edge-pop), var(--drop-float);
 }
 .palette, .hermes-sheet, .inspector, .side-panel, .team-panel, .live-files.glass, .sheet.glass { border-radius: var(--r-pop); }
-/* Lighter glass, lighter secondary text: AA (4.5:1) even when a mid-tone shows through. */
-.palette, .menu, .rail-menu, .palette-actions, .inspector, .side-panel, .team-panel, .live-files, .sheet.glass, .drawing-sheet { --text-2: #c4c4cc; --text-3: #b0b0ba; }
-.menu, .rail-menu, .palette-actions { border-radius: 14px; }
-.dock { border-radius: 24px; }
-.react-flow__controls, .seg-float { border-radius: 12px; }
-.palette-scrim { background: rgb(0 0 0 / 0.35); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.menu-sep, .pick-sep { height: 1px; margin: 5px 10px; background: var(--hairline-color); box-shadow: none; }
+.menu, .rail-menu, .palette-actions { border-radius: 10px; }
+.dock { border-radius: 20px; }
+.react-flow__controls, .seg-float { border-radius: 10px; }
+.palette-scrim { background: rgb(0 0 0 / 0.3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.menu-sep, .pick-sep { height: 1px; margin: 4px 8px; background: var(--hairline-color); box-shadow: none; }
 .palette-input, .palette .sheet-head, .hermes-sheet header { border-bottom: 1px solid var(--hairline-color); box-shadow: none; }
 .palette-foot { border-top: 1px solid var(--hairline-color); box-shadow: none; background: transparent; }
-/* In a floating window, groups are flat: a hairline between rows, no box. */
-.inspector .card, .side-panel .card, .palette .card { background: var(--fill-1); box-shadow: none; }
-/* Things that may sit in a scrolling list never blur: tooltips, a dock label, an image's Save. */
+.inspector .card, .side-panel .card, .palette .card { background: var(--elev-1); box-shadow: none; }
+/* Tooltips, a dock label, an image's Save may sit in a scrolling list: solid, never blurred. */
 [data-tip]:hover::after, .dock-item .label, .made-save {
   -webkit-backdrop-filter: none; backdrop-filter: none;
-  background: var(--pop-fallback); box-shadow: var(--edge-specular), 0 8px 22px -8px rgb(0 0 0 / 0.6);
+  background: var(--pop-fallback); box-shadow: var(--edge-pop), 0 6px 18px rgb(0 0 0 / 0.45);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .palette, .menu, .rail-menu, .palette-actions, .dock, .seg-float, .react-flow__controls, .hermes-hint, .drawing-sheet.glass,
   .inspector, .side-panel, .live-files, .team-panel, .sheet.glass { background: var(--pop-fallback); }
 }
 
-/* ---------- Content on the glass: a whisper of fill, a soft edge, no glass ---------- */
-.card, .settings-card, .lane, .catalog-card, .team-card, .doc-drop, .suggest-card, .start-card, .learn-agent, .widget, .kpi {
-  border: 0; border-radius: var(--r-card); background: var(--fill-1); box-shadow: var(--edge-soft);
+/* ---------- Content: a step in fill, no edges ---------- */
+.card, .settings-card, .catalog-card, .team-card, .doc-drop, .suggest-card, .learn-agent, .widget, .kpi {
+  border: 0; border-radius: var(--r-card); background: var(--elev-1); box-shadow: none;
 }
-.task-card { border: 0; border-radius: 8px; background: var(--fill-2); box-shadow: var(--edge-soft); }
-.catalog-card:hover, .team-card:hover, .task-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--fill-3); box-shadow: var(--edge-specular); transform: none; }
-.lane { background: rgb(var(--tint-rgb) / 0.025); }
-.lane-head { padding: 12px 14px 8px; }
-.settings-card { padding: 18px 20px 20px; }
-.settings-card-head h2 { font-size: 15px; letter-spacing: -0.012em; }
-.msg.user .bubble { background: var(--fill-3); box-shadow: var(--edge-soft); border: 0; }
-.roster-chip { background: var(--fill-1); box-shadow: var(--edge-soft); }
-.roster-chip:hover { background: var(--fill-2); }
-.start-progress { background: rgb(var(--tint-rgb) / 0.1); }
-.start-progress i { background: var(--ok); }
-.hm-count, .doctor-count.fail, .doctor-count.warn { color: var(--on-accent); }
-/* Board blocks are content: near-solid tiles on the canvas (no blur), a crisp edge. */
-.node { -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; background: var(--block); box-shadow: var(--edge-specular), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
-.react-flow__node:hover .node { box-shadow: inset 0 0 0 1px rgb(var(--tint-rgb) / 0.18), inset 0 1px 0 rgb(var(--tint-rgb) / 0.16), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
-.react-flow__node.selected .node { box-shadow: inset 0 0 0 1.5px rgb(var(--accent-rgb) / 0.85), inset 0 1px 0 rgb(var(--tint-rgb) / 0.12), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
-.node.running { box-shadow: inset 0 0 0 1.5px var(--run), 0 8px 24px -12px rgb(0 0 0 / 0.6); }
+.task-card { border: 0; border-radius: var(--r-row); background: var(--elev-2); box-shadow: none; }
+.catalog-card:hover, .team-card:hover, .suggest-card:hover, .doc-drop:hover { background: var(--elev-2); box-shadow: none; transform: none; }
+.task-card:hover { background: var(--elev-3); box-shadow: none; transform: none; }
+.lane, .start-card { background: transparent; box-shadow: none; }
+.msg.user .bubble { background: var(--elev-2); box-shadow: none; border: 0; }
+.roster-chip { background: var(--elev-1); box-shadow: none; }
+.roster-chip:hover { background: var(--elev-2); }
+.rich-code { background: var(--recessed); box-shadow: none; }
+.rich-code-inline { background: var(--elev-2); }
+.ap-list { background: transparent; box-shadow: none; border-radius: 0; }
+.ap-list > * + * { box-shadow: inset 0 1px 0 var(--hairline-color); }
+.ap-action { border-radius: 10px; background: var(--elev-1); box-shadow: none; color: var(--text-2); }
+.ap-action:hover { background: var(--elev-2); color: var(--text); }
+.ap-action.danger { color: var(--fail-text); }
+.chip, .chip.ok, .chip.fail, .chip.warn, .chip.run { background: var(--elev-2); box-shadow: none; }
+.kbd { background: var(--elev-2); box-shadow: none; }
+/* Counts are quiet numbers, not coloured badges. */
+.hm-count, .doctor-count.fail, .doctor-count.warn { background: var(--elev-2); color: var(--text-2); box-shadow: none; }
+/* Board blocks: solid tiles a step up from the canvas, a soft shadow; selected is a crisp ring in the accent. */
+.node { -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: 10px; background: var(--block); box-shadow: var(--drop-soft); }
+.react-flow__node:hover .node { background: var(--bg-hover); box-shadow: var(--drop-soft); }
+.react-flow__node.selected .node { box-shadow: 0 0 0 1.5px var(--accent), var(--drop-soft); }
+.node.running { box-shadow: 0 0 0 1.5px var(--run), var(--drop-soft); }
+.node.has-error { box-shadow: 0 0 0 1px rgb(var(--fail-rgb) / 0.6), var(--drop-soft); }
+
+/* An agent asks before acting (approvals/ApprovalCard.tsx): a quiet block with a thin bar on its left,
+   the command recessed; never a tinted, outlined box. */
+.approval, .approval.question {
+  border: 0; border-radius: 10px; padding: 10px 12px 12px 14px; background: var(--elev-1);
+  box-shadow: inset 2px 0 0 rgb(var(--warn-rgb) / 0.8);
+}
+.approval.question { box-shadow: inset 2px 0 0 rgb(var(--accent-rgb) / 0.8); }
+.approval-head, .approval.question .approval-head { color: var(--text-2); }
+.approval-head svg { color: var(--warn); }
+.approval.question .approval-head svg { color: var(--accent-text); }
+.approval-cmd { background: var(--recessed); box-shadow: none; border: 0; }
 
 /* ---------- Controls ---------- */
 .btn {
-  height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-control); font-weight: 550; letter-spacing: -0.006em;
-  background: var(--fill-2); box-shadow: var(--edge-soft); color: var(--text);
+  height: 28px; padding: 0 11px; border: 0; border-radius: var(--r-control); font-size: 13px; font-weight: 550; letter-spacing: -0.006em;
+  background: var(--elev-2); box-shadow: none; color: var(--text);
   transition: transform var(--t) var(--spring-snappy), opacity var(--t-fast);
 }
-.btn:hover { background: var(--fill-3); box-shadow: var(--edge-specular); }
-.btn:active { transform: scale(0.97); background: rgb(var(--tint-rgb) / 0.14); }
-.btn.sm { height: 26px; padding: 0 10px; border-radius: 7px; }
-.btn.lg { height: 34px; padding: 0 16px; border-radius: 9px; }
+.btn:hover { background: var(--elev-3); box-shadow: none; }
+.btn:active { transform: scale(0.97); background: var(--press-fill); }
+.btn.sm { height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12.5px; }
+.btn.lg { height: 32px; padding: 0 14px; }
 .btn.primary, .btn.light, .send { background: var(--metal-bg); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
 .btn.primary:hover, .btn.light:hover, .send:not(:disabled):hover { background: var(--metal-hover); color: var(--metal-fg); box-shadow: var(--metal-edge); filter: none; }
 .btn.ghost { background: transparent; box-shadow: none; color: var(--text-2); }
-.btn.ghost:hover { background: var(--hover-fill); color: var(--text); box-shadow: none; }
+.btn.ghost:hover { background: var(--hover-fill); color: var(--text); }
 .btn:disabled, .btn.primary:disabled, .send:disabled, .icon-btn:disabled {
-  opacity: 0.42; transform: none; cursor: default; pointer-events: none;
-  background: var(--fill-1); color: var(--text-2); box-shadow: none;
+  opacity: 0.4; transform: none; cursor: default; pointer-events: none;
+  background: var(--elev-1); color: var(--text-2); box-shadow: none;
 }
 .icon-btn { border-radius: 7px; transition: transform var(--t) var(--spring-snappy); }
 .icon-btn:hover { background: var(--hover-fill); color: var(--text); }
 .icon-btn:active { background: var(--press-fill); transform: scale(0.94); }
-.chip { height: 20px; padding: 0 7px; border-radius: 6px; background: var(--fill-2); }
-.kbd { border-radius: 4px; background: var(--fill-2); box-shadow: var(--edge-soft); }
-.field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row, .sidebar-search, .search-pill {
-  border: 0; border-radius: var(--r-control); background: var(--sunk); box-shadow: var(--edge-soft);
+.chip { height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 550; }
+.kbd { border-radius: 4px; padding: 0 5px; }
+/* Fields, search and the segmented track are recessed; nothing is outlined. */
+.field input, .field textarea, .field select, input.input, .catalog-search, .share-email-row, .sidebar-search, .search-pill, .search-pill:hover {
+  border: 0; border-radius: var(--r-control); background: var(--recessed); box-shadow: var(--recessed-shadow);
 }
-.field input:hover, .field textarea:hover, .field select:hover, .search-pill:hover { background: var(--sunk); box-shadow: var(--edge-specular); }
-.field input:focus, .field textarea:focus, .field select:focus, input.input:focus { background: var(--sunk); box-shadow: var(--edge-specular); }
-.segmented { border-radius: var(--r-control); background: var(--sunk); box-shadow: var(--edge-soft); }
-.segmented-thumb { border-radius: 6px; background: var(--active-fill); box-shadow: var(--active-rim); transition: transform var(--t-spring) var(--spring-snappy); }
-.segmented button[aria-pressed="true"], .seg-float button[aria-selected="true"] { color: var(--text); font-weight: 600; }
-.seg-float button[aria-selected="true"] { background: var(--active-fill); box-shadow: var(--active-rim); }
-button.presence, .titlebar .btn:not(.primary) { background: var(--fill-1); box-shadow: var(--edge-soft); }
-button.presence:hover, .titlebar .btn:not(.primary):hover { background: var(--fill-2); box-shadow: var(--edge-specular); }
+.field input { height: 30px; }
+.field input:hover, .field textarea:hover, .field select:hover, .field input:focus, .field textarea:focus, .field select:focus, input.input:focus {
+  background: var(--recessed); box-shadow: var(--recessed-shadow);
+}
+.segmented { border: 0; border-radius: var(--r-control); background: var(--recessed); box-shadow: var(--recessed-shadow); }
+.segmented-thumb { border-radius: 6px; background: var(--elev-3); box-shadow: 0 1px 2px rgb(0 0 0 / 0.35); transition: transform var(--t-spring) var(--spring-snappy); }
+.segmented button[aria-pressed="true"], .seg-float button[aria-selected="true"] { color: var(--text); }
+.seg-float button[aria-selected="true"] { background: var(--select-fill); box-shadow: none; }
+button.presence, .titlebar .btn:not(.primary) { background: var(--elev-1); box-shadow: none; }
+button.presence:hover, .titlebar .btn:not(.primary):hover { background: var(--elev-2); box-shadow: none; }
 
-/* ---------- States: hover, pressed, selected (a tint and a rim, so it reads without colour too) ---------- */
-.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button { transition: transform var(--t) var(--spring-snappy); }
-.list-row, .home-row-main { border-radius: var(--r-control); }
-.palette-row, .pick-option, .menu button { border-radius: 8px; }
+/* ---------- States: hover a breath of grey, selected a soft grey, pressed a little more ---------- */
+.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button { border-radius: var(--r-row); transition: transform var(--t) var(--spring-snappy); }
 .list-row:hover, .palette-row:hover, .tree-row:hover, .home-row-main:hover, .doc-row:hover, .menu button:hover { background: var(--hover-fill); color: var(--text); }
 .list-row:active, .home-row-main:active, .doc-row:active { background: var(--press-fill); transform: none; }
-.list-row[aria-selected="true"], .list-row[aria-current="true"], .palette-row[aria-selected="true"], .tree-row[aria-selected="true"], .doc-row[aria-selected="true"] {
-  background: var(--active-fill); box-shadow: var(--active-rim);
+.list-row[aria-selected="true"], .list-row[aria-current="true"], .palette-row[aria-selected="true"], .tree-row[aria-selected="true"], .doc-row[aria-selected="true"],
+.pick-option.active {
+  background: var(--select-fill); box-shadow: none; color: var(--text);
 }
-.pick-option.active { background: var(--active-fill); box-shadow: var(--active-rim); color: var(--text); }
 .pick-option.active .pick-text small { color: var(--text-2); opacity: 1; }
-.rail-btn { width: 38px; height: 36px; border-radius: var(--r-control); transition: transform var(--t) var(--spring-snappy); }
-.rail-btn:hover { background: var(--hover-fill); }
+
+/* ---------- The rail: crisp glyphs, close together, the current view a soft grey ---------- */
+.rail { gap: 2px; padding-top: 4px; }
+.rail-btn { width: 36px; height: 34px; border-radius: var(--r-row); color: var(--text-3); transition: transform var(--t) var(--spring-snappy); }
+.rail-btn svg { width: 18px; height: 18px; stroke-width: 2.1; }
+.rail-btn:hover { background: var(--hover-fill); color: var(--text-2); }
 .rail-btn:active { transform: scale(0.92); }
-.rail-indicator, .rail-btn[aria-current="page"] { width: 38px; height: 36px; border-radius: var(--r-control); background: var(--active-fill); box-shadow: var(--active-rim); }
-.rail-indicator { margin-left: -19px; transition: transform var(--t-spring) var(--spring-smooth), opacity var(--t-fast); }
+.rail-indicator, .rail-btn[aria-current="page"] { width: 36px; height: 34px; border-radius: var(--r-row); background: var(--select-fill); box-shadow: none; }
+.rail-indicator { margin-left: -18px; transition: transform var(--t-spring) var(--spring-smooth), opacity var(--t-fast); }
 .rail-btn[aria-current="page"] { color: var(--text); }
 .rail.has-indicator .rail-btn[aria-current="page"] { background: transparent; box-shadow: none; }
+.rail-btn .badge { background: var(--text-2); color: var(--window-solid); box-shadow: 0 0 0 2px var(--window-solid); }
+.titlebar svg { stroke-width: 2; }
 
-/* ---------- Shape, type and rhythm: one radius scale, one type scale, an 8pt rhythm ---------- */
-/* Radii: controls and rows 10, cards and panes 14, floating windows 18, chips and counts round. */
-.btn, .field input, .field textarea, .field select, input.input, .search-pill, .sidebar-search, .segmented, .pick-btn, .catalog-search { border-radius: var(--r-control); }
-.btn.sm, .icon-btn { border-radius: 8px; }
-.list-row, .palette-row, .pick-option, .tree-row, .home-row-main, .doc-row, .menu button, .rail-btn, .rail-indicator { border-radius: var(--r-row); }
-.card, .settings-card, .catalog-card, .team-card, .doc-drop, .suggest-card, .learn-agent, .widget, .kpi, .task-card { border-radius: var(--r-card); }
-.chip, .roster-chip, .hm-count, .kbd { border-radius: 999px; }
-.kbd { padding: 0 6px; }
-.segmented-thumb, .seg-float button { border-radius: 8px; }
+/* ---------- The status pill (Island.tsx): a quiet capsule centred in the title bar, as a native toolbar's
+   activity view; it opens into a popover below. Never a notch hanging from the top edge. ---------- */
+.island-slot { top: 8px; }
+.island {
+  border-radius: 8px; background: var(--elev-1); color: var(--text-2); box-shadow: none; transform-origin: top center;
+}
+.island:not(.open):hover { transform: none; background: var(--elev-2); color: var(--text); box-shadow: none; }
+.island.open {
+  border-radius: var(--r-pop); background: var(--pop); color: var(--text);
+  -webkit-backdrop-filter: var(--pop-blur); backdrop-filter: var(--pop-blur); box-shadow: var(--edge-pop), var(--drop-float);
+}
+.island-bar { font-size: 13px; }
+.island .time { color: var(--text-2); }
+.island-dot { width: 6px; height: 6px; background: var(--text-4); }
+.island-dot.ok { background: rgb(var(--ok-rgb) / 0.8); }
+.island-dot.warn { background: rgb(var(--warn-rgb) / 0.85); }
+.island-mark { width: 6px; height: 6px; }
+.island-sec, .island-quick button, .island-face { background: var(--elev-1); box-shadow: none; }
+button.island-sec:hover, .island-quick button:hover, .island-face:hover { background: var(--elev-2); transform: none; }
+.island-sec.ask { background: var(--elev-1); box-shadow: inset 2px 0 0 rgb(var(--warn-rgb) / 0.8); }
+.island-label { font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-3); }
+.island-ask { background: var(--recessed); box-shadow: var(--recessed-shadow); }
+.island-cmd { background: var(--recessed); }
+.island-icon { background: var(--elev-1); }
 
-/* Type: 14 to read, 12.5 for what is secondary, 12 for labels, titles semibold and tight. */
-.app { font-size: 14px; }
-.list-row .title, .home-row .title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+/* ---------- Type: 13.5 to read in lists, 12.5 secondary, 11.5 labels, titles semibold ---------- */
+.app { font-size: 13.5px; }
+.list-row .title, .home-row .title { font-size: 13.5px; font-weight: 550; letter-spacing: -0.006em; }
 .list-row .sub, .home-row .sub { font-size: 12.5px; color: var(--text-3); }
-.list-row .time { font-size: 12px; color: var(--text-3); }
-.sidebar-head h2 { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
-.sidebar-group, .section-label, .palette-group, .knowledge-h { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
-.view-head h1, .hm-head h2, .settings-card-head h2, .lane-head { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
-.hm-hello h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.035em; }
-.btn { font-size: 13px; font-weight: 600; }
-.chip { height: 22px; padding: 0 9px; font-size: 12px; font-weight: 550; }
+.list-row .time { font-size: 11.5px; color: var(--text-3); }
+.sidebar-head h2 { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+.sidebar-group, .section-label, .palette-group, .knowledge-h { font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+.view-head h1, .hm-head h2, .settings-card-head h2, .lane-head { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
 
-/* Rhythm: rows breathe, sections are far enough apart to read as sections. */
-.sidebar { padding: 8px 12px 12px 8px; }
-.sidebar-group { padding: 20px 12px 8px; }
-.list-row { padding: 10px 12px; }
-.view-head { height: 56px; padding: 0 24px; }
-.home-inner.hm { max-width: 780px; gap: 40px; padding-top: 28px; }
-.hm-head { padding: 0 12px 8px; }
-.home-row-main { padding: 12px; }
-.settings-card { padding: 22px 24px 24px; }
-.settings-row { min-height: 56px; }
-.lane-head { padding: 12px 14px 10px; }
+/* ---------- Rhythm: tight, as a desktop tool ---------- */
+.sidebar { padding: 4px 10px 10px 4px; }
+.sidebar-group { padding: 14px 10px 6px; }
+.list-row { padding: 7px 10px; }
+.view-head { height: 48px; padding: 0 18px; }
+.home-inner.hm { max-width: 720px; gap: 28px; padding-top: 32px; }
+.hm-head { min-height: 24px; padding: 0 10px 4px; }
+.home-row-main { padding: 8px 10px; }
+.settings-card { padding: 16px 18px 18px; }
+.settings-row { min-height: 48px; }
+.lane-head { padding: 10px 12px 8px; }
 
-/* Fewer boxes: sections in the page and groups in the inspector are flat, a hairline between rows. */
-.start-card, .lane { background: transparent; box-shadow: none; }
-.start-card { padding: 0; }
-.start-steps li { background: transparent; box-shadow: none; }
-.ap-list { background: transparent; box-shadow: none; border-radius: 0; }
-.ap-list > * + * { box-shadow: inset 0 1px 0 var(--hairline-color); }
-.ap-action { border-radius: 12px; background: var(--fill-1); box-shadow: var(--edge-soft); }
-.ap-action:hover { background: var(--fill-2); }
-
-/* Less text: the palette says what a command does only on the row you are on; a chat answer's numbers and
-   rating show when you point at it (or once rated). */
+/* ---------- Less text ---------- */
+/* ⌘K says what a command does only on the row you are on; an answer's numbers and rating show when you point at it. */
 .palette-row .hint, .palette-row .tag { opacity: 0; transition: opacity var(--t-fast); }
 .palette-row[aria-selected="true"] .hint, .palette-row[aria-selected="true"] .tag { opacity: 1; }
 .msg .meta { opacity: 0; transition: opacity var(--t-fast); }
 .msg:hover .meta, .msg:focus-within .meta, .msg .meta:has([aria-pressed="true"]) { opacity: 1; }
 
-/* ---------- Focus: a clear 2px ring in the accent (McBot's violet by default), keyboard only ---------- */
+/* ---------- Focus: a clear 2px ring in the accent, keyboard only ---------- */
 :focus-visible,
 .btn:focus-visible, .icon-btn:focus-visible, .rail-btn:focus-visible, .pick-btn:focus-visible, .ability:focus-visible,
 .doc-drop:focus-visible, .switch:focus-visible, .island:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible {
   outline: 2px solid var(--focus-ring); outline-offset: 2px;
 }
-.btn:focus-visible { box-shadow: var(--edge-soft); }
+.btn:focus-visible { box-shadow: none; }
 .btn.primary:focus-visible, .btn.light:focus-visible { box-shadow: var(--metal-edge); }
 .rail-btn:focus-visible, .list-row:focus-visible, .palette-row:focus-visible, .tree-row:focus-visible { outline-offset: -2px; }
 .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible, input.input:focus-visible,
 .team-compose textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.composer textarea:focus-visible, .dash-ask input:focus-visible, .ask-bar input:focus-visible { outline: none; }
-.composer:has(textarea:focus-visible), .dash-ask:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.composer textarea:focus-visible, .dash-ask input:focus-visible, .dash-ask textarea:focus-visible, .ask-bar input:focus-visible { outline: none; }
+.composer:has(textarea:focus-visible) { outline: 2px solid rgb(var(--accent-rgb) / 0.6); outline-offset: 1px; }
 
 /* ---------- Motion: transform and opacity only ---------- */
 /* Entrances hold their first frame only: an animation kept in effect after it ends (fill "both") makes
-   Chromium stop the bars inside from blurring what scrolls under them. */
+   Chromium stop blurring inside that element. */
 .main, .page-enter, .thread, .view, .msg { animation-fill-mode: backwards; }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes panel-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
-@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
-@keyframes island-content { from { opacity: 0; transform: scale(0.94) translateY(-3px); } to { opacity: 1; transform: none; } }
-@keyframes panel-out-left { to { opacity: 0; transform: translateX(-16px); } }
-@keyframes sheet-down-out { to { opacity: 0; transform: translateY(18px); } }
-@keyframes sheet-out { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
-@keyframes panel-out { to { opacity: 0; transform: translateX(16px); } }
-@keyframes rail-pick { from { transform: scale(0.86); } to { transform: none; } }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes panel-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes island-content { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes panel-out-left { to { opacity: 0; transform: translateX(-14px); } }
+@keyframes sheet-down-out { to { opacity: 0; transform: translateY(16px); } }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes panel-out { to { opacity: 0; transform: translateX(14px); } }
+@keyframes rail-pick { from { transform: scale(0.9); } to { transform: none; } }
 @keyframes pulse { 50% { opacity: 0.45; } }
-@keyframes island-pulse { 50% { opacity: 0.6; } }
+@keyframes island-pulse { 50% { opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
