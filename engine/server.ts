@@ -38,6 +38,9 @@ import { SEED_ARGV, SKILL_ID_RE, SKILL_NAME_RE, addSkillArgv, bundledSeeded, ins
 import { PLUGIN_NAME_RE, disablePluginArgv, enablePluginArgv, installPluginArgv, listPluginCatalog, listPluginsArgv, parsePluginList, removePluginArgv } from "./plugins";
 import { DISPATCH_ARGV, TASK_ID_RE, actionArgv, boardTenant, createArgv, kanbanError, readTask, readTasks, runKanban } from "./kanban";
 import { TeamWork } from "./teamWork";
+import { PluginWatch } from "./pluginWatch";
+import { APP_ID_RE, APP_KEY_RE, AppError, appFile, appIcon, appPolicy, listAppData, listApps, readAppData, writeAppData } from "./apps";
+import { APP_KIT_CSS, APP_KIT_JS } from "./appKit";
 import { Conversations } from "./conversations";
 import { reportPrompt } from "../src/harness/teamWork";
 import { envEntriesFor, hasLiveChannel, resolveEntries, writeProfileKeys } from "./profileEnv";
@@ -321,6 +324,18 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
     void readManifest(cfg.hermesHome).then((m) => { if (m?.graphId === boardId) void syncAgents(); }).catch(() => undefined);
   };
 
+  /** The shared files folder, where apps live (engine/apps.ts), and the secret in their address for this run of the engine. */
+  const filesDir = join(cfg.workspace, "files");
+  const appToken = randomBytes(12).toString("hex");
+  const appCall = async <T>(f: () => Promise<T>): Promise<T> => {
+    try {
+      return await f();
+    } catch (err) {
+      if (err instanceof AppError) throw new HttpError(err.status, err.message);
+      throw err;
+    }
+  };
+
   /**
    * Start one of an agent's runs, as a person's message or McBot's own report-back (engine/teamWork.ts):
    * the agent must be compiled as the board is now (a guest's or a report's run compiles quietly, they
@@ -431,6 +446,12 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
     },
   });
   teamWork.start();
+  // A plugin an agent made, installed or turned on itself loads at the next run (engine/pluginWatch.ts).
+  const pluginWatch = new PluginWatch(cfg.hermesHome, async () => (await readManifest(cfg.hermesHome))?.profiles ?? [], (profile) => {
+    console.log(`[engine] ${profile}: its plugins changed; the gateway restarts before the next run`);
+    runner.markGatewayStale();
+  });
+  if (cfg.managedRoot) pluginWatch.start();
 
   const routes: Record<string, (req: IncomingMessage, url: URL) => Promise<unknown>> = {
     "GET /api/health": async (): Promise<Health> => {
@@ -618,6 +639,19 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
       const boardId = await requireBoard(body.boardId);
       if (!(await bundlesOf(boardId)).bundles.some((b) => b.agent.id === body.agentNodeId)) throw new HttpError(404, "no such agent on this board");
       return { conversation: await conversations.fresh(boardId, body.agentNodeId) };
+    },
+    // ---- apps: small web apps agents build inside McBot (engine/apps.ts), this computer's windows only ----
+    "GET /api/apps": async () => ({ apps: listApps(filesDir), base: `/apps/${appToken}` }),
+    "GET /api/apps/icon": async (_req, url) => ({ svg: await appCall(() => appIcon(filesDir, url.searchParams.get("app") ?? "")) }),
+    "GET /api/apps/data": async (_req, url) => {
+      const app = url.searchParams.get("app") ?? "";
+      const key = url.searchParams.get("key");
+      return key === null ? { keys: await appCall(() => listAppData(filesDir, app)) } : { value: await appCall(() => readAppData(filesDir, app, key)) };
+    },
+    "POST /api/apps/data": async (req) => {
+      const body = parse(z.object({ app: z.string().regex(APP_ID_RE), key: z.string().regex(APP_KEY_RE), value: z.unknown() }), await json(req));
+      await appCall(() => writeAppData(filesDir, body.app, body.key, body.value ?? null));
+      return { saved: body.key };
     },
     /** The team's work on Hermes' board, live (engine/teamWork.ts); windows then follow `event: work`. */
     "GET /api/work": async (_req, url): Promise<WorkView> => teamWork.view(await requireBoard(url.searchParams.get("boardId"))),
@@ -1294,6 +1328,37 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
    * Every request. `shared`: it came in on the network port, from a teammate's McBot: an allowed
    * Origin, a member key (except to join), and only the routes a member may use.
    */
+  /**
+   * GET /apps/<token>/<app id>/<path> and /apps/<token>/_kit/mcbot.(js|css): an app's files with its sandbox
+   * policy, for this computer's windows (loopback host, the engine's own token, framed only by McBot).
+   */
+  const serveAppFile = (req: IncomingMessage, res: ServerResponse, url: URL) => {
+    const m = /^\/apps\/([a-f0-9]{24})\/([^/]+)\/(.*)$/.exec(url.pathname);
+    const origin = req.headers.origin;
+    if (!m || m[1] !== appToken || !LOOPBACK_HOST.test(req.headers.host ?? "") || (origin && origin !== "null" && !allowed.has(origin))) return deny(res, 404, "not found");
+    const self = `http://${req.headers.host}`;
+    const headers = {
+      "content-security-policy": appPolicy(self, [...allowed]),
+      "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store",
+      // Its own scripts load as modules too, from an opaque origin.
+      "access-control-allow-origin": "*",
+    };
+    if (m[2] === "_kit") {
+      const kit = m[3] === "mcbot.js" ? { type: "text/javascript; charset=utf-8", body: APP_KIT_JS } : m[3] === "mcbot.css" ? { type: "text/css; charset=utf-8", body: APP_KIT_CSS } : null;
+      if (!kit) return deny(res, 404, "not found");
+      return void res.writeHead(200, { ...headers, "content-type": kit.type }).end(kit.body);
+    }
+    let found: ReturnType<typeof appFile> = null;
+    try {
+      found = appFile(filesDir, m[2]!, m[3]!);
+    } catch {
+      found = null;
+    }
+    if (!found) return deny(res, 404, "not found");
+    res.writeHead(200, { ...headers, "content-type": found.type });
+    createReadStream(found.file).on("error", () => res.end()).pipe(res);
+  };
+
   const handle = async (req: IncomingMessage, res: ServerResponse, shared: boolean) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     cors(req, res);
@@ -1322,6 +1387,8 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
       if (!guestAllowed(req.method ?? "", url.pathname, member.role)) return deny(res, 403, member.role === "chat" ? "Guests can only chat" : "Only the person sharing can do that");
       memberOf.set(req, member);
     } else {
+      // An app's own files, for its sandboxed frame (engine/apps.ts): its scripts come with `Origin: null`.
+      if (req.method === "GET" && url.pathname.startsWith("/apps/")) return serveAppFile(req, res, url);
       if (!permitted(req)) return deny(res, 403, "origin or host not allowed");
       if (req.method === "OPTIONS") return void res.writeHead(204).end();
     }
@@ -1519,6 +1586,7 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
     close: async () => {
       hermesSync.stop();
       teamWork.stop();
+      pluginWatch.stop();
       tunnel?.stop();
       for (const res of sse.keys()) res.end();
       for (const ws of eventSockets.keys()) ws.terminate();

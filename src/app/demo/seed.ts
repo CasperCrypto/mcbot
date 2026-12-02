@@ -1,3 +1,4 @@
+import { DEMO_APP_FILES } from "./sampleApp";
 /**
  * What the browser demo starts with: one board, sample files and a few days
  * of history. Everything here is sample data, generated in the page.
@@ -97,6 +98,8 @@ export const seedRuns: [string, string, number, number, (0 | 1)?][] = [
 ];
 
 export const sharedFiles: Record<string, string> = {
+  // An app an agent built inside McBot (src/app/demo/sampleApp.ts).
+  ...DEMO_APP_FILES,
   "readme.txt": "Files every agent on this board can read.\n",
   "escalation.md": "# Escalation\n\n- Billing: Sam\n- Outage: on-call (pager)\n- Everything else: researcher\n",
   "tickets/4471-double-charge.md": "Invoice #4471 was charged twice on 3 Nov.\nCustomer: a small online shop.\n",

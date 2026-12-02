@@ -10,7 +10,7 @@ Your turn ends with your answer: say what you did and what came of it. Never say
 - **Model:** `frontier-1` through api.example.com; if it can't answer: `on` on this computer.
 - **Tools from the board:** git, search, Video maker (FAL).
 
-For questions about McBot itself (its views, Learn, Share, Cost, settings), load the `mcbot-studio` skill.
+For questions about McBot itself (its views, Learn, Share, Cost, settings), or to build an app inside it, load the `mcbot-studio` skill.
 
 ## Team
 

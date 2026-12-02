@@ -18,6 +18,13 @@ import { LIBRARY } from "../../contracts/library.generated";
 import type { HarnessPlan, PlanChoices } from "../../harness/plan";
 import type { CatalogPlugin, InstalledPlugin, LibrarySkill, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsEntry, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, ScheduleView, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView } from "../../contracts/api";
 import { reportPrompt, workItems } from "../../harness/teamWork";
+import { DEMO_APP, DEMO_APP_DATA, demoAppPage } from "./sampleApp";
+
+/** The demo app's data, as McBot keeps it in its data/ folder. */
+const demoAppData: Record<string, unknown> = structuredClone(DEMO_APP_DATA);
+function demoAppKnown(app: string): void {
+  if (app !== DEMO_APP.id) throw new EngineError(404, `No app ${app}`, {});
+}
 import upstream from "../../../hermes/UPSTREAM.json";
 import { version as APP_VERSION } from "../../../package.json";
 import { MANIFEST_PATH, type FileChange, type Manifest } from "../../contracts/compile";
@@ -1072,6 +1079,18 @@ export const demoEngine = {
     }));
     return { boardId, items: workItems(tasks, work, Date.now()) };
   }),
+  // Apps agents built (engine/apps.ts): the demo's sample CRM, its data kept in the page (lost on reload).
+  apps: api(() => ({ apps: [DEMO_APP], base: "" })),
+  appIcon: api((_app: string): { svg: string } => { throw new EngineError(404, "No icon", {}); }),
+  appData: api((app: string, key: string) => { demoAppKnown(app); return { value: demoAppData[key] ?? null }; }),
+  appKeys: api((app: string) => { demoAppKnown(app); return { keys: Object.keys(demoAppData).sort() }; }),
+  saveAppData: api((app: string, key: string, value: unknown) => {
+    demoAppKnown(app);
+    if (value === null || value === undefined) delete demoAppData[key];
+    else demoAppData[key] = value;
+    return { saved: key };
+  }),
+  appPage: async (app: string): Promise<string | null> => (app === DEMO_APP.id ? demoAppPage() : null),
   /** "New chat": the simulated agent has no memory to forget; the next message starts a new conversation. */
   newChat: api((boardId: string, agentNodeId: string) => {
     requireBoard(boardId);

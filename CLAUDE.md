@@ -185,7 +185,24 @@ Change them additively; a breaking change bumps the version.
   `added` category after Hermes' scan (`skillSources`: a GitHub folder tries `owner/repo/path`, then
   the raw SKILL.md). Its Plugins pane (`views/PluginsPanel.tsx`, `engine/plugins.ts`) lists the
   agent's plugins with on/off and the curated catalog (`hermes/plugin-catalog`); every change goes
-  through `hermes -p <agent> plugins …`, which writes `plugins.enabled` itself (never compiled).
+  through `hermes -p <agent> plugins …`, which writes `plugins.enabled` itself (never compiled). Hermes loads plugins
+  when its gateway starts: a change from the pane restarts it, and `engine/pluginWatch.ts` notices a plugin an agent
+  wrote into its `plugins/` folder or turned on itself (its manifests, `plugins:` in config.yaml) and restarts the
+  gateway before the next run (McBot's own root). Verified with a real Hermes: an agent-written plugin's tool runs in
+  a McBot chat once it is on (`engine/teams.test.ts`).
+- **Apps inside McBot** (`engine/apps.ts`, `engine/appKit.ts`, `views/AppView.tsx`): small web apps agents build for
+  the person (a CRM, a tracker), each with its own icon in the rail. One folder per app in the shared files,
+  `<workspace>/files/apps/<id>/`: `app.json` (name, icon emoji, description), `index.html`, an optional `icon.svg`
+  (drawn as a one-colour mask, never as a page) and `data/<key>.json` (the app's data, which agents read and write
+  too). The engine serves an app at `/apps/<token>/<id>/…` (a token per engine start, loopback only, `frame-ancestors`
+  McBot's windows) with a sandbox policy (`appPolicy`: CSP `sandbox` without same-origin, `connect-src 'none'`, no
+  forms out), and the window frames it sandboxed too. The app reaches McBot only through `window.mcbot`
+  (`/apps/<token>/_kit/mcbot.js`, a postMessage bridge AppView answers for that frame alone): its data
+  (`/api/apps/data`), the board's agents, `ask` (a run of that agent, shown in its chat; it waits while the agent is
+  busy), a notice. `_kit/mcbot.css` gives it McBot's look. The header's "Ask … to change it" sends an agent the
+  request with the app's folder; an open app reloads when its files change (the list is asked every 5 s). This
+  computer's windows only (a teammate's window has no apps yet). The guide (`mcbotGuide.ts`) tells agents how to
+  build one; the demo ships a sample CRM (`demo/sampleApp.ts`).
 - **Questions:** an agent can ask the person (Hermes' `clarify`): the runs API's event stream carries approvals only,
   so while a clarify step is open the engine reads `pending_controls` from the run's status (`Runner.watchQuestions`,
   `run.question` / `run.question.settled`) and `POST /api/runs/:id/reply` answers (a choice, a JSON array for several,
@@ -602,8 +619,8 @@ Change them additively; a breaking change bumps the version.
   Deny (not while that agent's chat is open, where its card is), a question with Answer, a compile, a notice with its
   action, a new team message; notices leave on their own.
 - **Rail** (`shell/Rail.tsx`): a few pinned views (default Home, Board, Chat, Tasks, Runs, Knowledge) and "…", a menu of every
-  view with its shortcut and a pin toggle (pins kept per computer in localStorage); the view you are on shows even
-  when it is not pinned; at its foot Activity, Team (the Team panel, with an unread count) and Settings. The app opens
+  view with its shortcut and a pin toggle (pins kept per computer in localStorage), then the apps agents built (pinned
+  as `app:<id>`, their icon beside the views); the view or app you are on shows even when it is not pinned; at its foot Activity, Team (the Team panel, with an unread count) and Settings. The app opens
   on Chat. **The title bar holds the workspace and Search only** (owner's decision, v8): the window's controls, the
   board's menu (switch, new, import, export), Demo or the host you joined, then Search ⌘K. Compile sits at the top
   right of the Board (⌘S anywhere; a stale agent compiles quietly before a run); share is Invite in the Activity menu,

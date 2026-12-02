@@ -91,6 +91,13 @@ describe("Hermes setup → board", () => {
     expect(splitSoul(`${soul}\n\nAlways answer in two sentences.`)).toEqual({ own: "# Lead\n\nRuns the desk.\n\nAlways answer in two sentences.", team: ["writer", "editor"], brief: null });
   });
 
+  it("drops the Where you work section compile wrote before this release too (no turn line, the old guide pointer)", () => {
+    const older = "# Lead\n\nRuns the desk.\n\n## Where you work\n\nYou are an agent in McBot Studio, a desktop app where people build a team of AI agents on a board and work with them. Hermes Agent runs you. People set your model, tools and team on the board; you can't change them.\n\n- **Model:** `qwen3:8b` on this computer.\n\nFor questions about McBot itself (its views, Learn, Share, Cost, settings), load the `mcbot-studio` skill.";
+    expect(splitSoul(older)).toEqual({ own: "# Lead\n\nRuns the desk.", team: [], brief: null });
+    const now = renderSoul(AgentDataSchema.parse({ name: "lead", soul: "# Lead\n\nRuns the desk." }), [], undefined, { models: [{ model: "qwen3:8b", where: "on this computer" }], tools: [], skills: true }).replace(/\n+$/, "");
+    expect(splitSoul(now)).toEqual({ own: "# Lead\n\nRuns the desk.", team: [], brief: null });
+  });
+
   it("reads the board's brief back out of the Shared knowledge section compile writes", () => {
     const brief = BriefSchema.parse({ who: "Northwind Bakery", goals: "Sell out by noon.\nGrow the newsletter.", channels: "Instagram" });
     const soul = renderSoul(AgentDataSchema.parse({ name: "lead", soul: "You lead." }), [AgentDataSchema.parse({ name: "writer" })], brief).replace(/\n+$/, "");

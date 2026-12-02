@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => {
     strictPort: true,
     proxy: {
       "/api": { target: engine, changeOrigin: true },
+      // Apps agents build inside McBot (engine/apps.ts), served by the engine into their sandboxed frame.
+      "/apps": { target: engine, changeOrigin: true },
       "/board": { target: engine.replace("http", "ws"), ws: true, changeOrigin: true },
     },
   },

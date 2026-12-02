@@ -23,6 +23,7 @@ import { usePresence } from "../lib/presence";
 import { BrandGlyph } from "../graph/Logo";
 import { openExternal } from "../lib/open";
 import { REPO_URL, X_URL, markStarAsked } from "../lib/links";
+import { AppIcon } from "../lib/appIcon";
 
 interface Command {
   id: string;
@@ -142,6 +143,8 @@ function useCommands(close: () => void): Command[] {
       { id: "setup", group: "Actions", label: "Set up a new team…", hint: "Run the setup assistant again", icon: <Compass size={15} />, run: () => { close(); app.setSetup({ completed: false, profile: app.setup?.profile ?? null }); } },
       ...(DEMO ? [{ id: "reset-demo", group: "Actions", label: "Reset demo", hint: "Start over with the sample board", icon: <RotateCcw size={15} />, run: resetDemo }] : []),
       ...VIEWS.map((v, i) => ({ id: `go-${v.tab}`, group: "Go to", label: v.label, hint: v.tip, icon: v.icon, keys: i < 9 ? ["⌘", String(i + 1)] : undefined, run: () => { app.setTab(v.tab); close(); } })),
+      // Apps agents built inside McBot (engine/apps.ts).
+      ...app.apps.map((a) => ({ id: `app-${a.id}`, group: "Go to", label: a.name, hint: a.description || "An app your agents built", icon: <AppIcon app={a} size={15} />, run: () => { app.showApp(a.id); close(); } })),
       // Knowledge's segments, by name.
       { id: "go-memory", group: "Go to", label: "Memory", hint: "What each agent remembers", icon: <Brain size={15} />, run: () => { app.setTab("memory"); close(); } },
       { id: "go-skills", group: "Go to", label: "Skills", hint: "Skills and plugins", icon: <GraduationCap size={15} />, run: () => { app.setTab("skills"); close(); } },

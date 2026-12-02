@@ -295,6 +295,8 @@ const EDIT_ROUTES = new Set([
   "GET /api/schedules", "POST /api/schedules", "POST /api/schedules/act",
   "GET /api/events", "GET /api/media", "GET /api/ratings", "POST /api/ratings", "GET /api/learn",
   "POST /api/knowledge/doc",
+  // The team's work, live (engine/teamWork.ts), and "New chat" (engine/conversations.ts).
+  "GET /api/work", "POST /api/conversations/new",
 ]);
 
 /** A guest (Can chat): their chat with the agents they were given, nothing else. */

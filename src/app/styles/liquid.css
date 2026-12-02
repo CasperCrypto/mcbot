@@ -482,3 +482,20 @@ button.toast { cursor: pointer; }
 .thread-task { max-width: 320px; height: 26px; padding: 0 var(--s-3); border: 0; border-radius: 999px; background: var(--run-soft); color: var(--run-text); font: inherit; font-size: 12px; cursor: pointer; }
 .thread-task:hover { filter: brightness(1.12); }
 .thread-task:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* ======================================================================
+   Apps agents build inside McBot (views/AppView.tsx): the app sits flat on the glass, under a quiet header
+   with the "change it" field; its frame is transparent, so an app on McBot's kit looks like a view of McBot.
+   ====================================================================== */
+.app-view { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.app-head { display: flex; align-items: center; gap: var(--s-3); height: 56px; padding: 0 var(--s-6); box-shadow: inset 0 -1px 0 var(--divider); flex: none; }
+.app-head h1 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.app-frame { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: transparent; color-scheme: dark; }
+.app-change { display: flex; align-items: center; gap: 6px; width: min(420px, 46%); height: 34px; padding: 0 4px 0 12px; border-radius: var(--r-control); background: var(--field); }
+.app-change input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.app-change .send { width: 26px; height: 26px; }
+.app-change:focus-within { box-shadow: 0 0 0 2px var(--focus-ring); }
+/* An app's icon: its own SVG as a one-colour glyph (a mask filled with the text colour), else its emoji. */
+.app-glyph { display: inline-block; flex: none; background: currentColor; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+.app-emoji { display: inline-grid; place-items: center; flex: none; line-height: 1; }
+.rail-menu-sep { height: 1px; margin: 4px 8px; background: var(--divider); }

@@ -1,5 +1,5 @@
 /** Thin client for the local engine (engine/server.ts). */
-import type { CatalogPlugin, InstalledPlugin, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView } from "../../contracts/api";
+import type { CatalogPlugin, InstalledPlugin, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView, AppsView } from "../../contracts/api";
 import type { HarnessVersion } from "../../harness/versions";
 import type { Graph } from "../../contracts/graph";
 import type { RunEvent, RunSummary } from "../../contracts/run";
@@ -87,6 +87,14 @@ const http = {
   startRun: (boardId: string, agentNodeId: string, prompt: string) => call<{ runId: string }>("POST", "/api/runs", { boardId, agentNodeId, prompt }),
   /** "New chat": the agent's next message starts a new conversation (engine/conversations.ts). */
   newChat: (boardId: string, agentNodeId: string) => call<{ conversation: string }>("POST", "/api/conversations/new", { boardId, agentNodeId }),
+  /** Apps agents built inside McBot (engine/apps.ts): this computer's windows only. */
+  apps: () => call<AppsView>("GET", "/api/apps"),
+  appIcon: (app: string) => call<{ svg: string }>("GET", `/api/apps/icon?app=${encodeURIComponent(app)}`),
+  appData: (app: string, key: string) => call<{ value: unknown }>("GET", `/api/apps/data?app=${encodeURIComponent(app)}&key=${encodeURIComponent(key)}`),
+  appKeys: (app: string) => call<{ keys: string[] }>("GET", `/api/apps/data?app=${encodeURIComponent(app)}`),
+  saveAppData: (app: string, key: string, value: unknown) => call<{ saved: string }>("POST", "/api/apps/data", { app, key, value }),
+  /** The demo has no engine to serve an app: its page as text, drawn in the frame itself (null on the desktop). */
+  appPage: async (_app: string): Promise<string | null> => null,
   /** The team's work on Hermes' board right now (engine/teamWork.ts); `subscribeWork` follows it. */
   work: (boardId: string) => call<WorkView>("GET", `/api/work?boardId=${encodeURIComponent(boardId)}`),
   answerRun: (runId: string, choice: string) => call<{ answered: string }>("POST", `/api/runs/${runId}/approval`, { choice }),

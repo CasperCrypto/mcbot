@@ -75,6 +75,7 @@ const TeamView = lazyView(() => import("./views/TeamView"), (m) => m.TeamView);
 const SettingsView = lazyView(() => import("./views/SettingsView"), (m) => m.SettingsView);
 const BrowserTab = lazyView(() => import("./workbench/BrowserView"), (m) => m.default);
 const PasswordsView = lazyView(() => import("./views/PasswordsView"), (m) => m.PasswordsView);
+const AppView = lazyView(() => import("./views/AppView"), (m) => m.AppView);
 
 const VIEW_COMPONENTS = {
   home: HomeView,
@@ -94,6 +95,7 @@ const VIEW_COMPONENTS = {
   learn: KnowledgeView,
   team: TeamView,
   settings: SettingsView,
+  apps: AppView,
 } as const;
 
 function BoardEffects() {
@@ -351,6 +353,19 @@ export function App() {
   }, [setHealth, setBoards, setBoard]);
 
   useEffect(() => subscribeRunEvents(applyEvent), [applyEvent]);
+  // Apps agents built inside McBot (engine/apps.ts): asked at start and every few seconds, so a new one
+  // shows in the rail's menu as soon as an agent writes it. Not in a window that joined another computer.
+  useEffect(() => {
+    if (!engineUp || REMOTE) return;
+    let alive = true;
+    const ask = () => void engine.apps().then((v) => { if (alive) useApp.getState().setApps(v); }).catch(() => undefined);
+    ask();
+    const timer = setInterval(ask, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [engineUp]);
   // The team's work on Hermes' board, live: asked once per board, then followed (the demo is asked on a timer).
   useEffect(() => subscribeWork((v) => useApp.getState().setWork(v)), []);
   useEffect(() => {

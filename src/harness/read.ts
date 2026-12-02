@@ -9,7 +9,7 @@
  * (src/harness/read.test.ts), apart from compile's header comment.
  */
 import { parse } from "yaml";
-import { BRIEF_LABELS, GUIDE_POINTER, KNOWLEDGE_HEAD, KNOWLEDGE_INTRO, WHERE_HEAD, WHERE_INTRO, WHERE_TURN } from "../compile/soul";
+import { BRIEF_LABELS, GUIDE_POINTER, GUIDE_POINTER_V1, KNOWLEDGE_HEAD, KNOWLEDGE_INTRO, WHERE_HEAD, WHERE_INTRO, WHERE_TURN } from "../compile/soul";
 import { GUIDE_CATEGORY } from "../compile/mcbotGuide";
 import {
   BRIEF_FIELDS,
@@ -106,7 +106,7 @@ function withoutWhere(soul: string): string {
   let i = 2;
   if (parts[i]?.trim() === WHERE_TURN) i++;
   if (parts[i]?.trim().split("\n").every((l) => WHERE_FACT.test(l))) i++;
-  if (parts[i]?.trim() === GUIDE_POINTER) i++;
+  if (parts[i]?.trim() === GUIDE_POINTER || parts[i]?.trim() === GUIDE_POINTER_V1) i++;
   const rest = parts.slice(i).join("\n\n").trim();
   return rest ? `${soul.slice(0, w)}\n\n${rest}` : soul.slice(0, w);
 }

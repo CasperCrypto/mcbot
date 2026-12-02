@@ -7,8 +7,8 @@
   "files": [
     {
       "path": "profiles/triage/SOUL.md",
-      "sha256": "e5d40e4ad2930824380fb3398f279119e4e3ef5d971ecb8c5d72233e592217dd",
-      "bytes": 685
+      "sha256": "2538eac24ac0be907dcefbf95de03d39fdb8ebceabba3f5bc004c909993214b1",
+      "bytes": 715
     },
     {
       "path": "profiles/triage/config.yaml",
@@ -22,8 +22,8 @@
     },
     {
       "path": "profiles/triage/skills/mcbot/mcbot-studio/SKILL.md",
-      "sha256": "efc0c969be1b3608c1bce4cacda67fb081eaf3fe45958a39a2206d492cb629b9",
-      "bytes": 8101
+      "sha256": "d15a1d10bc555db7f03e959fbea14c14def23a3f6d36a9773d9d651347212427",
+      "bytes": 9856
     }
   ]
 }

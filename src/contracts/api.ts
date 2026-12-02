@@ -413,6 +413,25 @@ export interface WorkView {
   items: WorkItem[];
 }
 
+/** An app agents built inside McBot (engine/apps.ts): a folder in the shared files' apps/. */
+export interface AppInfo {
+  id: string;
+  name: string;
+  /** An emoji or a letter or two (app.json `icon`), shown when the app has no icon.svg. */
+  icon: string;
+  description: string;
+  /** It has an icon.svg: a one-colour glyph for the rail (`GET /api/apps/icon`). */
+  glyph: boolean;
+  /** When any of its files last changed (Unix ms): an open app reloads when it moves. */
+  updatedAt: number;
+}
+
+export interface AppsView {
+  apps: AppInfo[];
+  /** Where the engine serves them: `<base>/<id>/index.html` (a secret per engine start). */
+  base: string;
+}
+
 /** What a person can do to a task (each is one `hermes kanban` command). */
 export type TaskAction =
   | { action: "comment"; text: string }

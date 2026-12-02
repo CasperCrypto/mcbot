@@ -3,7 +3,7 @@
  * `kanban_create` in an ordinary run, the gateway's dispatcher hands it over, and the teammate
  * finishes it. Needs a Hermes: MCBOT_E2E=1 (McBot's own) or MCBOT_HERMES_BIN.
  */
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -123,6 +123,40 @@ describe.skipIf(!E2E)("a team through Hermes' kanban", () => {
     const events = await send("Start over: what is 2+2");
     expect(events.find((e) => e.type === "run.started")).toMatchObject({ conversation: "mcbot:launch:n-writer:c1" });
     expect(JSON.stringify(lastAsk("Start over: what is 2+2").messages)).not.toContain("My favourite colour is teal.");
+  }, 600_000);
+
+  it("runs a plugin an agent wrote into its own folder, once it is turned on in McBot", async () => {
+    // What an agent (or a person) makes: a Hermes plugin in the profile's plugins/ folder, with one tool.
+    const dir = join(workspace, "hermes", "profiles", "writer", "plugins", "crm-notes");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "plugin.yaml"), "name: crm-notes\nversion: 0.1.0\ndescription: Notes about customers.\nprovides_tools:\n  - crm_note\n");
+    writeFileSync(join(dir, "__init__.py"), [
+      "import json",
+      "",
+      "def _note(args, **kw):",
+      "    return json.dumps({'saved': args.get('text', '')})",
+      "",
+      "def register(ctx):",
+      "    ctx.register_tool(name='crm_note', toolset='crm', schema={'name': 'crm_note', 'description': 'Save a note about a customer.',",
+      "        'parameters': {'type': 'object', 'properties': {'text': {'type': 'string'}}, 'required': ['text']}}, handler=_note)",
+      "",
+    ].join("\n"));
+    const listed = await api<{ installed: { name: string; enabled: boolean }[] }>("/api/plugins?profile=writer");
+    expect(listed.installed).toContainEqual(expect.objectContaining({ name: "crm-notes", enabled: false }));
+    const on = await api<{ installed: { name: string; enabled: boolean }[] }>("/api/plugins/act", { profile: "writer", name: "crm-notes", act: "enable" });
+    expect(on.installed).toContainEqual(expect.objectContaining({ name: "crm-notes", enabled: true }));
+    // The board compiles again (Hermes wrote plugins.enabled into config.yaml; McBot keeps it) and the tool reaches the model.
+    expect((await api<CompileResponse>("/api/compile", { boardId: "launch" })).ok).toBe(true);
+    expect(readFileSync(join(workspace, "hermes", "profiles", "writer", "config.yaml"), "utf8")).toContain("crm-notes");
+    const { runId } = await api<{ runId: string }>("/api/runs", { boardId: "launch", agentNodeId: "n-writer", prompt: 'call:crm_note {"text":"Ada prefers email"}' });
+    let events: RunEvent[] = [];
+    for (const end = Date.now() + 240_000; Date.now() < end;) {
+      events = await api<RunEvent[]>(`/api/runs/${runId}`);
+      if (events.some((e) => e.type === "run.finished")) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    expect(events.find((e) => e.type === "run.tool.finished" && e.tool === "crm_note"), JSON.stringify(events.filter((e) => e.type !== "run.log").slice(-4))).toMatchObject({ isError: false });
+    expect(events.find((e) => e.type === "run.finished")).toMatchObject({ status: "succeeded" });
   }, 600_000);
 
   it("schedules the writer; Hermes stores it, runs it on request, and pauses and removes it", async () => {

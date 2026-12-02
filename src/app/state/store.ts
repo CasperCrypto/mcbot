@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import type { Scene } from "../chat/drawing";
-import type { BoardInfo, CompileResponse, Health, SetupState, WorkItem, WorkView } from "../../contracts/api";
+import type { AppInfo, AppsView, BoardInfo, CompileResponse, Health, SetupState, WorkItem, WorkView } from "../../contracts/api";
 import { summarizeRun, type RunEvent, type RunSummary } from "../../contracts/run";
 import { loadIdentity, saveIdentity, type Identity } from "../lib/identity";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "../lib/appearance";
 import type { Rating } from "../../harness/learn";
 
-export type Tab = "home" | "graph" | "agents" | "tasks" | "code" | "browser" | "workflows" | "knowledge" | "memory" | "skills" | "files" | "passwords" | "cost" | "learn" | "team" | "settings";
+export type Tab = "home" | "graph" | "agents" | "tasks" | "code" | "browser" | "workflows" | "knowledge" | "memory" | "skills" | "files" | "passwords" | "cost" | "learn" | "team" | "settings" | "apps";
 
 /** Memory, Skills and Training are segments of Knowledge: the view (and the rail) they belong to. */
 export const viewOf = (t: Tab): Tab => (t === "memory" || t === "skills" || t === "learn" ? "knowledge" : t === "code" ? "files" : t);
@@ -100,6 +100,10 @@ interface State {
   chatAgentId: string | null;
   /** The task open in Tasks, or "new" for the new-task form. */
   openTask: string | null;
+  /** Apps agents built inside McBot (engine/apps.ts), where the engine serves them, and the one open. */
+  apps: AppInfo[];
+  appsBase: string;
+  openApp: string | null;
   /** First-launch setup: null until the engine answers. */
   setup: SetupState | null;
 
@@ -142,6 +146,9 @@ interface State {
   setFreshNote(id: string | null): void;
   openChat(agentNodeId: string | null): void;
   showTask(id: string | null, tab?: boolean): void;
+  setApps(view: AppsView): void;
+  /** Open an app (its view, with its icon in the rail while it is open). */
+  showApp(id: string): void;
   setSetup(setup: SetupState | null): void;
   setBoard(id: string | null): void;
   setBoards(b: BoardInfo[]): void;
@@ -284,6 +291,11 @@ export const useApp = create<State>((set, get) => ({
   openChat: (chatAgentId) => set({ chatAgentId, tab: "agents" }),
   openTask: null,
   showTask: (openTask, tab = true) => set(tab ? { openTask, tab: "tasks", paletteOpen: false } : { openTask }),
+  apps: [],
+  appsBase: "",
+  openApp: null,
+  setApps: (view) => set((s) => (JSON.stringify(s.apps) === JSON.stringify(view.apps) && s.appsBase === view.base ? {} : { apps: view.apps, appsBase: view.base })),
+  showApp: (openApp) => set({ openApp, tab: "apps", paletteOpen: false }),
   setup: null,
   setSetup: (setup) => set({ setup }),
   setBoard: (boardId) => {

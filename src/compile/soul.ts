@@ -26,7 +26,9 @@ export const WHERE_INTRO =
 export const WHERE_TURN =
   "Your turn ends with your answer: say what you did and what came of it. Never say you are working on something in the background; nothing runs after your answer unless you set it up, such as a task or a schedule.";
 /** The skill that explains McBot (compile/mcbotGuide.ts), named in the section when the agent can load skills. */
-export const GUIDE_POINTER = "For questions about McBot itself (its views, Learn, Share, Cost, settings), load the `mcbot-studio` skill.";
+export const GUIDE_POINTER = "For questions about McBot itself (its views, Learn, Share, Cost, settings), or to build an app inside it, load the `mcbot-studio` skill.";
+/** The pointer SOUL.md files compiled before apps carry (src/harness/read.ts still drops it). */
+export const GUIDE_POINTER_V1 = "For questions about McBot itself (its views, Learn, Share, Cost, settings), load the `mcbot-studio` skill.";
 
 /**
  * What an agent's harness says about it, for its "Where you work" section. Only what Hermes' own files
