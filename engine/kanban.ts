@@ -151,6 +151,11 @@ export interface NewTask {
    * session, up to Hermes' 20; still not done → the card is blocked for a person to review.
    */
   goal?: boolean;
+  /**
+   * Park it in triage (`--triage`, hermes_cli/kanban_parser.py:179): the first step of splitting it across the
+   * team, which `decomposeArgv` then does.
+   */
+  triage?: boolean;
 }
 
 /**
@@ -163,7 +168,43 @@ export function createArgv(t: NewTask): string[] {
   if (t.assignee) argv.push("--assignee", t.assignee);
   for (const p of t.parents ?? []) argv.push("--parent", p);
   if (t.goal) argv.push("--goal");
+  if (t.triage) argv.push("--triage");
   return [...argv, "--", t.title];
+}
+
+/**
+ * Split a triage task across the team (hermes_cli/kanban_parser.py:432 `decompose`, kanban_decompose.py): Hermes
+ * asks a model for a graph of child tasks routed to the profiles by their descriptions, creates and links them, and
+ * the root (its assignee, the lead) wakes when they are done. Run as the lead (`-p <lead>`), whose model plans it
+ * (`auxiliary.kanban_decomposer`, default: the profile's own). Prints one JSON object: {task_id, ok, reason, fanout,
+ * child_ids, new_title}.
+ */
+export const decomposeArgv = (id: string, author: string): string[] => ["kanban", "decompose", id, "--json", `--author=${author}`];
+
+export interface SplitOutcome {
+  ok: boolean;
+  /** The tasks it was split into (none: it stayed one task, or the split failed). */
+  children: string[];
+  reason: string | null;
+}
+
+/** `kanban decompose --json`'s line, tolerant of anything printed before it. */
+export function parseDecompose(stdout: string): SplitOutcome {
+  for (const line of stdout.split("\n").reverse()) {
+    const t = line.trim();
+    if (!t.startsWith("{")) continue;
+    try {
+      const o = JSON.parse(t) as { ok?: unknown; reason?: unknown; child_ids?: unknown };
+      return {
+        ok: o.ok === true,
+        children: Array.isArray(o.child_ids) ? o.child_ids.filter((c): c is string => typeof c === "string" && TASK_ID_RE.test(c)) : [],
+        reason: typeof o.reason === "string" && o.reason ? o.reason : null,
+      };
+    } catch {
+      // not the result line
+    }
+  }
+  return { ok: false, children: [], reason: "Hermes did not say how it went" };
 }
 
 /** argv for a person's action on a task (hermes_cli/kanban_parser.py), with free text after `--`. */

@@ -51,7 +51,7 @@ describe.skipIf(!E2E)("a team through Hermes' kanban", () => {
     if (bin) await stopGateway(bin, join(workspace, "hermes"));
     await engine?.close();
     await stub?.close();
-  });
+  }, 120_000);
 
   it("compiles the hand-off into the lead's tool sets and SOUL.md", async () => {
     const res = await api<CompileResponse>("/api/compile", { boardId: "launch" });
@@ -101,6 +101,27 @@ describe.skipIf(!E2E)("a team through Hermes' kanban", () => {
     const asked = stub.requests.filter((r) => (r.messages ?? []).some((m) => typeof m.content === "string" && m.content.includes("settled:")));
     expect(asked.length).toBeGreaterThan(0);
     expect(JSON.stringify(asked.at(-1)!.messages)).toContain("Draft the launch post");
+  }, 600_000);
+
+  it("splits a task across the team with Hermes' decomposer: the parts go to the agents, the lead's task waits for them", async () => {
+    const made = await api<TasksView["tasks"][number] & { split?: { ok: boolean; children: string[]; reason: string | null } }>("/api/tasks", {
+      boardId: "launch", title: "Plan the launch week", body: "Posts and a landing page.", assignee: "lead", by: "Ada", split: true,
+    });
+    expect(made.split, JSON.stringify(made)).toMatchObject({ ok: true });
+    expect(made.split!.children).toHaveLength(3);
+    const tasks = (await api<TasksView>("/api/tasks?boardId=launch")).tasks;
+    const parts = made.split!.children.map((id) => tasks.find((t) => t.id === id)!);
+    expect(parts.map((t) => t.title).sort()).toEqual(["Part 1 of Plan the launch week", "Part 2 of Plan the launch week", "Part 3 of Plan the launch week"]);
+    // Hermes' roster has the root's "default" profile too: McBot gives that part to the lead.
+    expect(parts.map((t) => t.assignee).sort()).toEqual(["lead", "lead", "writer"]);
+    // The parts run and finish; Hermes then promotes the lead's own task.
+    let done: TasksView["tasks"] = [];
+    for (const end = Date.now() + 240_000; Date.now() < end;) {
+      done = (await api<TasksView>("/api/tasks?boardId=launch")).tasks.filter((t) => made.split!.children.includes(t.id) && t.status === "done");
+      if (done.length === 3) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    expect(done).toHaveLength(3);
   }, 600_000);
 
   it("keeps one conversation per agent's chat until New chat", async () => {

@@ -16,7 +16,7 @@ import { addVersion, type HarnessVersion } from "../../harness/versions";
 import { sha256Hex, utf8Bytes } from "../../compile/text";
 import { LIBRARY } from "../../contracts/library.generated";
 import type { HarnessPlan, PlanChoices } from "../../harness/plan";
-import type { CatalogPlugin, InstalledPlugin, LibrarySkill, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsEntry, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, ScheduleView, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView } from "../../contracts/api";
+import type { CatalogPlugin, InstalledPlugin, LibrarySkill, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsEntry, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, ScheduleView, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView, SplitView } from "../../contracts/api";
 import { reportPrompt, workItems } from "../../harness/teamWork";
 import { DEMO_APP, DEMO_APP_DATA, demoAppPage } from "./sampleApp";
 
@@ -1112,9 +1112,30 @@ export const demoEngine = {
   },
   tasks: api((boardId: string): TasksView => demoEngine.tasksNow(boardId)),
   task: api((boardId: string, id: string): TaskDetail => taskView(findTask(id), teamOf(requireBoard(boardId)))),
-  createTask: api((boardId: string, input: { title: string; body: string; assignee: string | null; by: string; parents?: string[]; goal?: boolean }): TaskView => {
+  createTask: api((boardId: string, input: { title: string; body: string; assignee: string | null; by: string; parents?: string[]; goal?: boolean; split?: boolean }): TaskView & { split?: SplitView } => {
     const team = teamOf(requireBoard(boardId));
     if (input.assignee !== null && !team.has(input.assignee)) throw new EngineError(409, `${input.assignee} isn't a compiled agent on this board. Compile, then give it tasks.`, {});
+    // Split across the team (Hermes' decomposer, simulated): one part for each other agent, the lead's task waits for them.
+    const others = [...team.keys()].filter((p) => p !== input.assignee);
+    if (input.split && input.assignee && others.length) {
+      const parts = others.slice(0, 3).map((p) => demoHandoff(boardId, input.assignee!, p, `${input.title.trim()}: ${bundlesOf(boardId).bundles.find((b) => b.agent.data.name === p)?.agent.data.description || p}`.slice(0, 120), input.body));
+      const root: TaskDetail & { board: string } = {
+        board: boardId, id: taskId(), title: input.title.trim(), body: input.body, assignee: input.assignee, agentNodeId: null, status: "todo", priority: 0,
+        createdBy: input.by, createdAt: Date.now(), startedAt: null, completedAt: null, result: null, error: null, parents: parts.map((t) => t.id), children: [], comments: 0, thread: [], attempts: [],
+      };
+      for (const t of parts) t.children = [root.id];
+      (state.tasks ??= []).push(root);
+      save();
+      // The lead's part starts once every other part is done, as Hermes' graph does.
+      void (async () => {
+        for (let i = 0; i < 240 && parts.some((t) => t.status !== "done"); i++) await sleep(500);
+        if (root.status !== "todo") return;
+        root.status = "ready";
+        save();
+        void dispatch(root, boardId);
+      })();
+      return { ...taskView(root, team), split: { ok: true, children: parts.map((t) => t.id), reason: null } };
+    }
     const t: TaskDetail & { board: string } = {
       board: boardId,
       id: taskId(), title: input.title.trim(), body: input.body, assignee: input.assignee, agentNodeId: null, status: input.assignee ? "ready" : "todo", priority: 0,

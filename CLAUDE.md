@@ -145,6 +145,11 @@ Change them additively; a breaking change bumps the version.
   Home's At work (with its step), the chat list and header, and the board (the block as working, the hand-off wire
   lit). An answer that handed work out lists it under itself (`chat/Handoffs.tsx`: who, the task, its live state;
   one click opens the task), and a report-back run shows as "Writer finished" instead of a message from the person.
+- **Split across the team** (the New task form's switch, with two agents or more): the task is made in Triage for the
+  agent picked (the lead), then `hermes -p <lead> kanban decompose` has the lead's model split it into parts for the
+  agents it fits (by their descriptions); the lead's task waits for them and runs when they are done. A part Hermes
+  routed to a profile that is no agent of the board (its `default`) goes to the lead. A split that fails leaves the
+  task in Triage and says why.
 - **Until done** (the New task form's switch, on by default; Home's task mode too): `hermes kanban create --goal`,
   Hermes' goal loop: a judge on the agent's own model checks each round against the task, up to 20 rounds, then
   blocks it for review (`lib/taskNote.ts` says why in plain words). A person's "Mark done" / "Approve" is always

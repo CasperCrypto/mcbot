@@ -295,6 +295,13 @@ export interface TaskWork {
   lastAt: number | null;
 }
 
+/** A task just split across the team (`POST /api/tasks` with `split`): the tasks it became, or why it stayed one. */
+export interface SplitView {
+  ok: boolean;
+  children: string[];
+  reason: string | null;
+}
+
 export interface TaskDetail extends TaskView {
   thread: TaskComment[];
   attempts: TaskAttempt[];

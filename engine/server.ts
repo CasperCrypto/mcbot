@@ -36,7 +36,7 @@ import { MemoryConflict, readMemory, readSessions, readTaskWork, writeMemory } f
 import { JOB_ID_RE, createScheduleArgv, readSchedules, scheduleActionArgv } from "./schedules";
 import { SEED_ARGV, SKILL_ID_RE, SKILL_NAME_RE, addSkillArgv, bundledSeeded, installArgv, installedSkills, listLibrary, parseSkillSearch, profileSkills, searchSkillsArgv, skillSources, uninstallArgv, updateArgv } from "./skills";
 import { PLUGIN_NAME_RE, disablePluginArgv, enablePluginArgv, installPluginArgv, listPluginCatalog, listPluginsArgv, parsePluginList, removePluginArgv } from "./plugins";
-import { DISPATCH_ARGV, TASK_ID_RE, actionArgv, boardTenant, createArgv, kanbanError, readTask, readTasks, runKanban } from "./kanban";
+import { DISPATCH_ARGV, TASK_ID_RE, actionArgv, boardTenant, createArgv, decomposeArgv, kanbanError, parseDecompose, readTask, readTasks, runKanban, type SplitOutcome } from "./kanban";
 import { TeamWork } from "./teamWork";
 import { PluginWatch } from "./pluginWatch";
 import { APP_ID_RE, APP_KEY_RE, AppError, appFile, appIcon, appPolicy, listAppData, listApps, readAppData, writeAppData } from "./apps";
@@ -910,19 +910,41 @@ export async function startEngine(cfg: EngineConfig): Promise<Engine> {
       const saved = Object.values(await secrets.env());
       return { ...task, work: readTaskWork(cfg.hermesHome, profile, task.id, (t) => redact(t, saved)) };
     },
-    "POST /api/tasks": async (req): Promise<TaskView> => {
+    "POST /api/tasks": async (req): Promise<TaskView & { split?: SplitOutcome }> => {
       const body = parse(z.object({
         boardId: z.string(), title: z.string().trim().min(1).max(300), body: z.string().max(20_000).default(""),
         assignee: z.string().nullable().default(null), parents: z.array(z.string().regex(TASK_ID_RE)).max(20).default([]), by: person,
         // Keep working until a check agrees it is done (Hermes' goal mode).
         goal: z.boolean().default(false),
+        // Split it across the team: the assignee leads, Hermes' decomposer hands the parts to the others.
+        split: z.boolean().default(false),
       }), await json(req));
       const team = await teamOf(await requireBoard(body.boardId));
       if (body.assignee !== null && !team.has(body.assignee)) throw new HttpError(409, `${body.assignee} isn't a compiled agent on this board. Compile, then give it tasks.`);
-      const out = await kanban(createArgv({ title: body.title, body: body.body, assignee: body.assignee, createdBy: body.by, parents: body.parents, tenant: boardTenant(body.boardId), goal: body.goal }), body.body);
+      const split = body.split && body.assignee !== null;
+      const out = await kanban(createArgv({ title: body.title, body: body.body, assignee: body.assignee, createdBy: body.by, parents: body.parents, tenant: boardTenant(body.boardId), goal: body.goal && !split, triage: split }), body.body);
       const id = (JSON.parse(out) as { id?: string }).id ?? "";
+      let outcome: SplitOutcome | undefined;
+      if (split) {
+        // As the lead, whose model plans the split (kanban.ts decomposeArgv); a few minutes at most.
+        const found = await findHermes();
+        if (!found) throw new HttpError(503, "The engine is not set up yet");
+        const r = await runKanban(await prepareHermes(found, cfg.hermesHome), cfg.hermesHome, ["-p", body.assignee!, ...decomposeArgv(id, body.by)], "", 4 * 60_000);
+        outcome = parseDecompose(r.stdout);
+        if (!outcome.ok && r.code !== 0 && !outcome.reason) outcome.reason = kanbanError(r);
+        // Hermes routes among every profile of the root, its "default" one too, which is no agent of this board:
+        // such a part goes to the lead.
+        for (const child of outcome.children) {
+          const t = readTask(cfg.hermesHome, child, team);
+          if (t && t.assignee !== null && !team.has(t.assignee)) await kanban(actionArgv(child, { action: "assign", profile: body.assignee }, body.by)).catch(() => undefined);
+        }
+      }
       const task = readTask(cfg.hermesHome, id, team);
       if (!task) throw new HttpError(500, "Hermes did not create the task");
+      if (outcome) {
+        teamWork.nudge();
+        return { ...task, split: outcome };
+      }
       if (task.assignee) {
         wakeDispatcher();
         teamWork.nudge();
