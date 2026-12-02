@@ -83,12 +83,24 @@ function NewTask({ agents, onClose, onCreated }: { agents: AgentNode[]; onClose:
   const [body, setBody] = useState("");
   const [assignee, setAssignee] = useState<string | null>(agents[0]?.data.name ?? null);
   const [goal, setGoal] = useState(true);
+  // Split it across the team: the agent picked leads; Hermes hands the parts to the others by what they do.
+  const [split, setSplit] = useState(false);
+  const canSplit = agents.length > 1 && assignee !== null;
+  const splitting = split && canSplit;
   const [busy, setBusy] = useState(false);
   const create = async () => {
     if (!title.trim() || busy) return;
     setBusy(true);
     try {
-      onCreated(await engine.createTask(boardId, { title: title.trim(), body, assignee, by: identity.name, goal }));
+      const made = await engine.createTask(boardId, { title: title.trim(), body, assignee, by: identity.name, goal: goal && !splitting, split: splitting });
+      if (made.split) {
+        toast(made.split.ok && made.split.children.length
+          ? { kind: "ok", text: `Split into ${made.split.children.length} tasks for the team` }
+          : made.split.ok
+            ? { kind: "ok", text: "It's one piece of work: kept as one task" }
+            : { kind: "fail", text: `Couldn't split it${made.split.reason ? `: ${made.split.reason}` : ""}. It waits in Triage.` });
+      }
+      onCreated(made);
     } catch (err) {
       toast({ kind: "fail", text: (err as Error).message });
     } finally {
@@ -117,11 +129,19 @@ function NewTask({ agents, onClose, onCreated }: { agents: AgentNode[]; onClose:
             </button>
           </div>
         </div>
-        <div className="row task-until" data-tip="After each round a check reads the work against the task. Not done: it keeps going, up to 20 rounds, then asks you.">
-          <span className="grow"><b>Until done</b><small className="faint">Keeps working until a check agrees</small></span>
-          <button type="button" className="switch" role="switch" aria-checked={goal} aria-label="Until done" data-testid="task-goal" onClick={() => setGoal(!goal)}><span /></button>
-        </div>
-        <div className="row"><span className="grow" /><button className="btn primary" disabled={!title.trim() || busy} onClick={() => void create()} data-testid="task-create">Add task</button></div>
+        {canSplit && (
+          <div className="row task-until" data-tip="Hermes splits it into parts and gives each to the agent it fits; the agent picked leads and gets it back when the parts are done.">
+            <span className="grow"><b>Split across the team</b><small className="faint">The one picked leads</small></span>
+            <button type="button" className="switch" role="switch" aria-checked={split} aria-label="Split across the team" data-testid="task-split" onClick={() => setSplit(!split)}><span /></button>
+          </div>
+        )}
+        {!splitting && (
+          <div className="row task-until" data-tip="After each round a check reads the work against the task. Not done: it keeps going, up to 20 rounds, then asks you.">
+            <span className="grow"><b>Until done</b><small className="faint">Keeps working until a check agrees</small></span>
+            <button type="button" className="switch" role="switch" aria-checked={goal} aria-label="Until done" data-testid="task-goal" onClick={() => setGoal(!goal)}><span /></button>
+          </div>
+        )}
+        <div className="row"><span className="grow" /><button className="btn primary" disabled={!title.trim() || busy} onClick={() => void create()} data-testid="task-create">{busy && splitting ? "Splitting…" : "Add task"}</button></div>
       </div>
     </aside>
   );
@@ -278,7 +298,6 @@ export function TasksView() {
       <div className="view">
         <div className="view-head">
           <h1>Tasks</h1>
-          {tasks && <span className="faint num" style={{ fontSize: 13 }}>{tasks.filter((t) => t.status !== "done").length} open</span>}
           {waiting && !gateway && <span className="chip" data-tip="Ready tasks start when the engine's gateway is up">Starting the engine…</span>}
           <span className="grow" />
           <button className="btn sm primary" onClick={() => setOpen("new")} data-testid="task-add"><Plus size={13} /> New task</button>

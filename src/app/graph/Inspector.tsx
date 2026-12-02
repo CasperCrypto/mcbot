@@ -67,7 +67,9 @@ export function Inspector({ node, issues, closing = false }: { node: GraphNode; 
         {node.kind === "model" && <ModelFields data={node.data} set={set} />}
         {node.kind === "tool" && <ToolFields nodeId={node.id} data={node.data} set={set} />}
         {node.kind === "media" && <MakerFields data={node.data} set={set} />}
-        {node.kind === "channel" && <ChannelFields data={node.data} set={set} />}
+        {node.kind === "channel" && (node.data.platform in PLATFORMS
+          ? <ChannelFields data={node.data} set={set} />
+          : <p className="muted">{node.data.platform} isn't a chat app Hermes ships any more. Remove it.</p>)}
       </div>
     </aside>
   );

@@ -81,7 +81,7 @@ img, svg { -webkit-user-drag: none; }
 .palette-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-2); letter-spacing: -0.01em; }
 .palette-brand .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 /* Actions: a small glass menu over the footer's corner. */
-.palette-actions { position: absolute; right: 14px; bottom: 52px; width: 270px; padding: 6px; border-radius: 14px; background: var(--mat-panel); backdrop-filter: var(--mat-blur-strong); -webkit-backdrop-filter: var(--mat-blur-strong); box-shadow: var(--shadow-3), var(--mat-edge-strong); animation: sheet-in var(--t-spring) var(--spring-bouncy) both; transform-origin: 100% 100%; }
+.palette-actions { position: absolute; right: 14px; bottom: 52px; width: 270px; padding: 6px; border-radius: 14px; background: var(--mat-panel); -webkit-backdrop-filter: var(--mat-blur-strong); backdrop-filter: var(--mat-blur-strong); box-shadow: var(--shadow-3), var(--mat-edge-strong); animation: sheet-in var(--t-spring) var(--spring-bouncy) both; transform-origin: 100% 100%; }
 .palette-actions .palette-group { padding: 8px 10px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 
@@ -100,10 +100,11 @@ img, svg { -webkit-user-drag: none; }
 .island:not(.open):hover { transform: scaleX(1.03); }
 /* The floating island window: see-through around a pill that is flat on top and round underneath. */
 html[data-island], html[data-island] body, html[data-island] #root { background: transparent !important; }
-.pill-island { border-radius: 0 0 22px 22px; }
+.pill-island { border-radius: 999px; }
+.pill-island.ask { border-radius: 16px; }
 
 /* ---------- Rail: a few pinned views, the rest behind "…" (pin toggles), like a launcher ---------- */
-.rail-menu { position: fixed; z-index: 90; min-width: 248px; padding: 6px; border-radius: 14px; background: var(--mat-panel); backdrop-filter: var(--mat-blur-strong); -webkit-backdrop-filter: var(--mat-blur-strong); border: 0; box-shadow: var(--shadow-3), var(--mat-edge-strong); animation: sheet-in var(--t-spring) var(--spring-bouncy) both; transform-origin: 0 50%; }
+.rail-menu { position: fixed; z-index: 90; min-width: 248px; padding: 6px; border-radius: 14px; background: var(--mat-panel); -webkit-backdrop-filter: var(--mat-blur-strong); backdrop-filter: var(--mat-blur-strong); border: 0; box-shadow: var(--shadow-3), var(--mat-edge-strong); animation: sheet-in var(--t-spring) var(--spring-bouncy) both; transform-origin: 0 50%; }
 .rail-menu-row { display: flex; align-items: center; gap: 2px; }
 .rail-menu-row > button[role="menuitem"] { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font-size: 14.5px; text-align: left; }
 .rail-menu-row > button[role="menuitem"]:hover, .rail-menu-row > button[aria-current="page"] { background: var(--fill-3); color: var(--text); }

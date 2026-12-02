@@ -13,6 +13,7 @@ describe("parseAppearance", () => {
     expect(parseAppearance(JSON.stringify({ accent: "purple", scale: 7 }))).toEqual({ accent: "purple", scale: 1.2 });
     expect(parseAppearance(JSON.stringify({ theme: "light", accent: "green" }))).toEqual({ accent: "green", scale: 1.2 });
     expect(parseAppearance(JSON.stringify({ accent: "magenta" }))).toEqual({ accent: "blue", scale: 1.2 });
+    expect(parseAppearance(JSON.stringify({ accent: "violet" }))).toEqual({ accent: "blue", scale: 1.2 });
     expect(parseAppearance("{not json")).toEqual(DEFAULT_APPEARANCE);
   });
 });

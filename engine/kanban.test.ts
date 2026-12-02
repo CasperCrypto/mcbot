@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { actionArgv, boardTenant, createArgv, kanbanDb, kanbanError, readTask, readTasks } from "./kanban";
+import { actionArgv, boardTenant, createArgv, decomposeArgv, kanbanDb, kanbanError, parseDecompose, readTask, readTasks } from "./kanban";
 
 /** The tables McBot reads, as Hermes creates them (hermes_cli/kanban_db.py SCHEMA_SQL, columns McBot reads). */
 const DDL = `
@@ -120,5 +120,19 @@ describe("tasks per board (Hermes tenant)", () => {
   it("creates tasks in the board's tenant", () => {
     expect(createArgv({ title: "x", body: "", assignee: null, createdBy: "Ada", tenant: boardTenant("support") })).toEqual(
       ["kanban", "create", "--body-file", "-", "--created-by", "Ada", "--json", "--tenant", "mcbot-support", "--", "x"]);
+  });
+});
+
+describe("splitting a task across the team", () => {
+  it("parks it in triage, then asks Hermes to decompose it as the lead", () => {
+    expect(createArgv({ title: "Launch", body: "", assignee: "lead", createdBy: "Ada", triage: true })).toEqual(["kanban", "create", "--body-file", "-", "--created-by", "Ada", "--json", "--assignee", "lead", "--triage", "--", "Launch"]);
+    expect(decomposeArgv("t_abcd1234", "Ada")).toEqual(["kanban", "decompose", "t_abcd1234", "--json", "--author=Ada"]);
+  });
+  it("reads how the split went", () => {
+    expect(parseDecompose('warming up\n{"task_id": "t_abcd1234", "ok": true, "reason": "", "fanout": true, "child_ids": ["t_00000aaa", "t_00000bbb"], "new_title": null}\n'))
+      .toEqual({ ok: true, children: ["t_00000aaa", "t_00000bbb"], reason: null });
+    expect(parseDecompose('{"task_id": "t_abcd1234", "ok": false, "reason": "auxiliary model unavailable", "fanout": false, "child_ids": []}'))
+      .toEqual({ ok: false, children: [], reason: "auxiliary model unavailable" });
+    expect(parseDecompose("Traceback")).toMatchObject({ ok: false });
   });
 });

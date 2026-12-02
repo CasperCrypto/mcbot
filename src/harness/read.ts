@@ -9,7 +9,7 @@
  * (src/harness/read.test.ts), apart from compile's header comment.
  */
 import { parse } from "yaml";
-import { BRIEF_LABELS, GUIDE_POINTER, KNOWLEDGE_HEAD, KNOWLEDGE_INTRO, WHERE_HEAD, WHERE_INTRO } from "../compile/soul";
+import { BRIEF_LABELS, GUIDE_POINTER, GUIDE_POINTER_V1, KNOWLEDGE_HEAD, KNOWLEDGE_INTRO, WHERE_HEAD, WHERE_INTRO, WHERE_TURN } from "../compile/soul";
 import { GUIDE_CATEGORY } from "../compile/mcbotGuide";
 import {
   BRIEF_FIELDS,
@@ -104,8 +104,9 @@ function withoutWhere(soul: string): string {
   if (w < 0) return soul;
   const parts = soul.slice(w + 2).split("\n\n");
   let i = 2;
+  if (parts[i]?.trim() === WHERE_TURN) i++;
   if (parts[i]?.trim().split("\n").every((l) => WHERE_FACT.test(l))) i++;
-  if (parts[i]?.trim() === GUIDE_POINTER) i++;
+  if (parts[i]?.trim() === GUIDE_POINTER || parts[i]?.trim() === GUIDE_POINTER_V1) i++;
   const rest = parts.slice(i).join("\n\n").trim();
   return rest ? `${soul.slice(0, w)}\n\n${rest}` : soul.slice(0, w);
 }
@@ -361,7 +362,7 @@ export function readHermes(board: { id: string; name: string }, profiles: readon
     const ap = isObj(cfg.approvals) ? cfg.approvals : {};
     const mode = ap.mode === false ? "off" : typeof ap.mode === "string" ? ap.mode.trim().toLowerCase() : "";
     const approvals = (APPROVAL_MODES as readonly string[]).includes(mode) ? (mode as ApprovalMode) : null;
-    // What it may never run: approvals.deny, a list of globs (tools/approval_floors.py).
+    // What it may never run: approvals.deny, a list of globs (approval/floors.py).
     const neverRun = Array.isArray(ap.deny) && ap.deny.every((d) => typeof d === "string") ? (ap.deny as string[]).map((d) => d.trim()).filter(Boolean) : null;
     for (const k of Object.keys(ap)) {
       const shown = (k === "mode" && approvals) || (k === "deny" && neverRun);

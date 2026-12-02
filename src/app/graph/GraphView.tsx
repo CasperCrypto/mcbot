@@ -16,11 +16,12 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Bot, StickyNote as NoteIcon, Clapperboard, Cloud, Command, FileCode2, FolderOpen, HardDrive, History as HistoryIcon, Image, Plug, Plus, Send, Server } from "lucide-react";
+import { Bot, StickyNote as NoteIcon, Clapperboard, Cloud, Command, FileCode2, FolderOpen, Hammer, HardDrive, History as HistoryIcon, Image, LoaderCircle, Plug, Plus, Send, Server } from "lucide-react";
 import { Logo } from "../faces/FoodFace";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addEdge, addNode, addNote, moveNode, removeEdges, removeNodes, setFrameField, setNoteField } from "../../board/ydoc";
 import { resolveGraph } from "../../compile";
+import { compileBoard } from "../actions";
 import type { GraphNode, MediaData, ModelData, ToolData } from "../../contracts/graph";
 import { Sidebar, SidebarGroup } from "../shell/Sidebar";
 import { BrandMark } from "../shell/TitleBar";
@@ -40,6 +41,7 @@ import { LogoTile, nodeLogo } from "./Logo";
 import { MakerIcon, makerService, nodeTypes, type FlowNode } from "./nodes";
 import { FrameNodeView } from "./FrameNode";
 import { freeSpot, noteSpot } from "./place";
+import { useTeamWork, workStep } from "../lib/teamWork";
 
 /** React Flow (MIT) is credited in the About screen's notices; its corner badge is not part of the board. */
 const PRO = { hideAttribution: true } as const;
@@ -97,7 +99,10 @@ function HarnessSidebar() {
                 </LogoTile>}
               <span className="grow">
                 <span className="title ellipsis" style={{ display: "block" }}>{n.kind === "agent" ? n.data.displayName || n.data.name : ("label" in n.data && n.data.label) || n.data.name}</span>
-                <span className={`sub ellipsis${n.kind === "model" ? "" : " mono"}`} style={{ display: "block", fontSize: 12 }}>{n.kind === "model" ? modelName((n.data as ModelData).model) || "—" : n.kind === "media" ? makerService(n.data) || "—" : n.kind === "channel" ? `${n.data.allowedUsers.length} allowed` : n.data.name}</span>
+                {/* An agent's or tool's id repeats its name: only what adds something gets a second line. */}
+                {(n.kind === "model" || n.kind === "media" || n.kind === "channel") && (
+                  <span className="sub ellipsis" style={{ display: "block", fontSize: 12 }}>{n.kind === "model" ? modelName((n.data as ModelData).model) || "—" : n.kind === "media" ? makerService(n.data) || "—" : `${n.data.allowedUsers.length} allowed`}</span>
+                )}
               </span>
             </button>
           ))}
@@ -149,6 +154,9 @@ function Canvas() {
     return m;
   }, [resolved]);
   const latest = useMemo(() => latestRunByAgent(runs), [runs]);
+  // Tasks agents handed each other, being worked on now (lib/teamWork.ts): by the agent doing it.
+  const { busy } = useTeamWork();
+  const onTask = useMemo(() => new Map(busy.flatMap((w) => (w.agentNodeId ? [[w.agentNodeId, { title: w.title, step: workStep(w) }] as const] : []))), [busy]);
   const activity = useMemo(() => {
     const a = toolActivity(events, runs);
     // A maker is busy while its agent's running turn has an image/video call open.
@@ -219,11 +227,12 @@ function Canvas() {
             compiled: n.kind !== "agent" ? "fresh" : compiledProfiles.get(String(n.data.name)) ?? (run ? "fresh" : "none"),
             active: activity.active.has(n.id),
             errored: activity.errored.has(n.id),
+            task: onTask.get(n.id) ?? null,
           },
         };
       })];
     });
-  }, [graph, resolved, issuesByNode, latest, activity, compiledProfiles, peerOnNode, selectedNodeId]);
+  }, [graph, resolved, issuesByNode, latest, activity, compiledProfiles, peerOnNode, selectedNodeId, onTask]);
 
   const rfEdges = useMemo<Edge[]>(() => graph.edges.flatMap((e): Edge[] => {
     const s = graph.nodes.find((n) => n.id === e.source);
@@ -232,7 +241,11 @@ function Canvas() {
     // A selected block's wires say what they mean (thinks with, uses, talks on…); the rest stay quiet.
     const said = (text: string) => (e.source === selectedNodeId || e.target === selectedNodeId ? { label: text, labelBgPadding: [7, 3] as [number, number], labelBgBorderRadius: 7 } : {});
     // agent → agent: the source hands work to the target, as tasks.
-    if (s.kind === "agent" && t.kind === "agent" && s.id !== t.id) return [{ id: e.id, source: s.id, target: t.id, sourceHandle: "down", targetHandle: "up", className: "handoff", markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 }, ...said("hands work to") }];
+    if (s.kind === "agent" && t.kind === "agent" && s.id !== t.id) {
+      // Lit while the target works on a task the source handed it.
+      const live = busy.some((w) => w.agentNodeId === t.id && w.createdBy === s.data.name);
+      return [{ id: e.id, source: s.id, target: t.id, sourceHandle: "down", targetHandle: "up", className: live ? "handoff live" : "handoff", markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 }, ...said("hands work to") }];
+    }
     const agent = s.kind === "agent" ? s : t.kind === "agent" ? t : null;
     const other = agent === s ? t : s;
     const running = agent ? latest.get(agent.id)?.status === "running" : false;
@@ -242,7 +255,7 @@ function Canvas() {
       return [{ id: e.id, source: agent.id, target: other.id, sourceHandle: "out", targetHandle: "in", className: activity.active.has(other.id) ? "live" : undefined, ...said(verb) }];
     }
     return [{ id: e.id, source: e.source, target: e.target, className: "problem" }];
-  }), [graph, latest, activity, selectedNodeId]);
+  }), [graph, latest, activity, selectedNodeId, busy]);
 
   const onNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
     setRfNodes((nds) => applyNodeChanges(changes, nds));
@@ -541,9 +554,27 @@ function Canvas() {
   );
 }
 
+/** Compile, at the top right of the board (the title bar holds only the workspace and Search). */
+function BoardActions() {
+  const { graph, boardId } = useBoard();
+  const busy = useApp((s) => s.compileBusy);
+  const drift = useApp((s) => s.drift);
+  const errors = useMemo(() => (graph.nodes.length ? resolveGraph(graph).issues.filter((i) => i.level === "error").length : 0), [graph]);
+  return (
+    <div className="board-actions">
+      <button className="btn primary" onClick={() => void compileBoard(boardId)} disabled={busy || graph.nodes.length === 0} data-testid="compile"
+        data-tip={errors ? `${errors} problem${errors > 1 ? "s" : ""} on the board` : drift ? `${drift} file${drift > 1 ? "s" : ""} out of date · ⌘S` : "Up to date · ⌘S"} data-tip-side="bottom">
+        {busy ? <LoaderCircle size={14} className="spin-icon" /> : <Hammer size={14} />}
+        Compile
+        {errors > 0 ? <span className="btn-count fail">{errors}</span> : drift ? <span className="btn-count">{drift}</span> : null}
+      </button>
+    </div>
+  );
+}
+
 export function GraphView() {
   // Board: draw the harness. Layers: one agent's harness, outside in, changed right there.
-  // The switch sits at the top left, clear of the island that drops from the title bar.
+  // The switch sits at the top left; Compile at the top right.
   const [mode, setMode] = useState<"board" | "layers">("board");
   return (
     <ReactFlowProvider>
@@ -554,6 +585,7 @@ export function GraphView() {
             <button role="tab" aria-selected={mode === "board"} onClick={() => setMode("board")} data-testid="mode-board">Board</button>
             <button role="tab" aria-selected={mode === "layers"} onClick={() => setMode("layers")} data-testid="mode-layers" data-tip="Each agent's harness, layer by layer: change it right there" data-tip-side="bottom">Layers</button>
           </div>
+          <BoardActions />
           {mode === "board" ? <Canvas />
             : <LayersView onEdit={(nodeId) => { setMode("board"); useApp.getState().select(nodeId); }} />}
         </div>

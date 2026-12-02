@@ -5,7 +5,7 @@
  * ("Runs over Hermes' API server").
  *
  *   gateway env  API_SERVER_KEY / API_SERVER_PORT / API_SERVER_HOST   (root and each profile .env)
- *   start        POST  /p/<profile>/v1/runs            {"input": prompt}     → {run_id}
+ *   start        POST  /p/<profile>/v1/runs            {"input": prompt}     → {run_id}   (X-Hermes-Session-Key: the conversation)
  *   events       GET   /p/<profile>/v1/runs/<id>/events (SSE: data: {"event", ...})
  *   answer       POST  /p/<profile>/v1/runs/<id>/approval {request_id, execution_generation, choice}
  *   stop         POST  /p/<profile>/v1/runs/<id>/stop
@@ -84,9 +84,13 @@ export class HermesRuns {
   /**
    * `instructions` is added to the system prompt for this run only and never stored
    * (gateway/platforms/api_server_runs.py:499,873 → `ephemeral_system_prompt`; agent/system_prompt.py:806).
+   * `conversation` is sent as `X-Hermes-Session-Key`: every run with the same key continues one session,
+   * its history loaded by Hermes (api_server_runs.py `_handle_runs`: body session_id > response chain >
+   * the key's declared conversation > a new session per run; api_server.py `_declared_conversation_session`).
    */
-  async start(profile: string, prompt: string, instructions?: string): Promise<string> {
-    const res = await fetch(this.url(profile, "/v1/runs"), { method: "POST", headers: this.headers(), body: JSON.stringify(instructions ? { input: prompt, instructions } : { input: prompt }) });
+  async start(profile: string, prompt: string, instructions?: string, conversation?: string): Promise<string> {
+    const headers = conversation ? { ...this.headers(), "X-Hermes-Session-Key": conversation } : this.headers();
+    const res = await fetch(this.url(profile, "/v1/runs"), { method: "POST", headers, body: JSON.stringify(instructions ? { input: prompt, instructions } : { input: prompt }) });
     const body = (await res.json().catch(() => ({}))) as { run_id?: string; error?: { message?: string } };
     if (!res.ok || !body.run_id) throw new Error(body.error?.message ?? `Hermes refused the run (${res.status})`);
     return body.run_id;

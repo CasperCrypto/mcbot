@@ -1,6 +1,6 @@
 --- a/hermes/agent/prompt_caching.py
 +++ b/hermes/agent/prompt_caching.py
-@@ -157,7 +157,7 @@
+@@ -158,7 +158,7 @@
  AUTO_CACHE_TTL = "auto"
  MACHINE_PACED_SOURCES = frozenset({
      "subagent", "cron", "oneshot", "webhook", "kanban", "api", "api_server", "tool", "batch", "curator",

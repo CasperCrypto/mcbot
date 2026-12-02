@@ -124,10 +124,9 @@ function Business() {
         <div className="knowledge-col">
           <h2 className="knowledge-h" data-tip="Every agent can read these when a question needs them (its business-files skill)">Documents</h2>
           <div className={`doc-drop${over ? " over" : ""}`}
-            onClick={() => input.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") input.current?.click(); }} data-testid="doc-drop">
+            onClick={() => input.current?.click()} role="button" tabIndex={0} data-tip="PDF, Word, Excel, PowerPoint, text, Markdown, CSV" onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") input.current?.click(); }} data-testid="doc-drop">
             <Upload size={18} />
             <b>Add documents</b>
-            <small className="faint">PDF, Word, Excel, PowerPoint, text, Markdown, CSV</small>
             <input ref={input} type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void add(e.target.files); e.target.value = ""; }} data-testid="doc-input" />
           </div>
           {adding.map((n) => <div key={`adding-${n}`} className="doc-row skeleton"><FileText size={15} /><span className="grow ellipsis">{n}</span><span className="faint">Reading…</span></div>)}
@@ -143,11 +142,10 @@ function Business() {
               <button className="icon-btn sm" aria-label={`Remove ${d.name}`} data-tip="Remove" onClick={(e) => { e.stopPropagation(); remove(d); }} data-testid="doc-remove"><Trash2 size={14} /></button>
             </div>
           ))}
-          {docs.length === 0 && adding.length === 0 && <p className="faint knowledge-empty">Plans, price lists, policies: every agent reads them when a question needs them.</p>}
         </div>
       </div>
       <AskBar className="knowledge-ask" testId="knowledge-ask"
-        placeholder={chosen ? `Ask about ${chosen.name}: summarize it, find…, draft a reply from it` : "Ask about your business: write a policy, check a price, draft an offer…"}
+        placeholder={chosen ? `Ask about ${chosen.name}` : "Ask about your business"}
         about={() => (chosen ? `Document: ${chosen.name}\n\n${chosen.text.slice(0, 40_000)}` : "(What you know about the business is in your instructions, and its documents in your business-files skill.)")} />
     </section>
   );

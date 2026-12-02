@@ -247,6 +247,11 @@ export class Sharing {
     s.members = s.members.filter((m) => m.id !== id);
     await this.save();
   }
+
+  /** A member by id (whatever sharing is doing now): who a report-back run is for (engine/teamWork.ts). */
+  async byId(id: string): Promise<Member | null> {
+    return (await this.load()).members.find((m) => m.id === id) ?? null;
+  }
 }
 
 /**
@@ -290,6 +295,8 @@ const EDIT_ROUTES = new Set([
   "GET /api/schedules", "POST /api/schedules", "POST /api/schedules/act",
   "GET /api/events", "GET /api/media", "GET /api/ratings", "POST /api/ratings", "GET /api/learn",
   "POST /api/knowledge/doc",
+  // The team's work, live (engine/teamWork.ts), and "New chat" (engine/conversations.ts).
+  "GET /api/work", "POST /api/conversations/new",
 ]);
 
 /** A guest (Can chat): their chat with the agents they were given, nothing else. */

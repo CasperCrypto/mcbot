@@ -3,7 +3,7 @@ import { FrameStrip } from "./shell/WindowControls";
 import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from "react";
 import type { AgentNode } from "../contracts/graph";
 import { compileBoard, refreshDrift, runAgent } from "./actions";
-import { DEMO, engine, REMOTE, subscribeHarness, subscribeRunEvents } from "./lib/engine";
+import { DEMO, engine, REMOTE, subscribeHarness, subscribeRunEvents, subscribeWork } from "./lib/engine";
 import { openExternal } from "./lib/open";
 import { Boundary } from "./shell/Boundary";
 import { HermesSheet } from "./shell/HermesSheet";
@@ -24,6 +24,7 @@ import { Palette, VIEWS } from "./shell/Palette";
 import { Rail } from "./shell/Rail";
 import { SetupAssistant } from "./setup/SetupAssistant";
 import { BrandMark, TitleBar } from "./shell/TitleBar";
+import { Toasts } from "./shell/Island";
 import { BoardProvider, useBoard } from "./state/board";
 import { useSignals } from "./state/signals";
 import { engineRestart, engineStatus, inApp, onSummon, type EngineStatus } from "./lib/desktop";
@@ -74,6 +75,7 @@ const TeamView = lazyView(() => import("./views/TeamView"), (m) => m.TeamView);
 const SettingsView = lazyView(() => import("./views/SettingsView"), (m) => m.SettingsView);
 const BrowserTab = lazyView(() => import("./workbench/BrowserView"), (m) => m.default);
 const PasswordsView = lazyView(() => import("./views/PasswordsView"), (m) => m.PasswordsView);
+const AppView = lazyView(() => import("./views/AppView"), (m) => m.AppView);
 
 const VIEW_COMPONENTS = {
   home: HomeView,
@@ -93,6 +95,7 @@ const VIEW_COMPONENTS = {
   learn: KnowledgeView,
   team: TeamView,
   settings: SettingsView,
+  apps: AppView,
 } as const;
 
 function BoardEffects() {
@@ -202,6 +205,9 @@ function Shell() {
           </Boundary>
         </div>
       </div>
+      <Boundary>
+        <Toasts />
+      </Boundary>
       <Boundary>
         <Palette />
       </Boundary>
@@ -347,6 +353,32 @@ export function App() {
   }, [setHealth, setBoards, setBoard]);
 
   useEffect(() => subscribeRunEvents(applyEvent), [applyEvent]);
+  // Apps agents built inside McBot (engine/apps.ts): asked at start and every few seconds, so a new one
+  // shows in the rail's menu as soon as an agent writes it. Not in a window that joined another computer.
+  useEffect(() => {
+    if (!engineUp || REMOTE) return;
+    let alive = true;
+    const ask = () => void engine.apps().then((v) => { if (alive) useApp.getState().setApps(v); }).catch(() => undefined);
+    ask();
+    const timer = setInterval(ask, 5000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [engineUp]);
+  // The team's work on Hermes' board, live: asked once per board, then followed (the demo is asked on a timer).
+  useEffect(() => subscribeWork((v) => useApp.getState().setWork(v)), []);
+  useEffect(() => {
+    if (!boardId || !engineUp) return;
+    let alive = true;
+    const ask = () => void engine.work(boardId).then((v) => { if (alive) useApp.getState().setWork(v); }).catch(() => undefined);
+    ask();
+    const timer = DEMO ? setInterval(ask, 1000) : undefined;
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [boardId, engineUp]);
   // Changes made in Hermes (the CLI, an agent, another editor) reach the board by themselves; say so.
   useEffect(() => subscribeHarness((c) => {
     const app = useApp.getState();

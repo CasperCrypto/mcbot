@@ -69,7 +69,7 @@ async function applyZoom(scale: number): Promise<void> {
 
 /** Put the accent on <html> (synchronously: call it before the first paint), and zoom the app window. */
 export function applyAppearance(a: Appearance, root: HTMLElement = document.documentElement): void {
-  if (a.accent === "blue") delete root.dataset.accent;
+  if (a.accent === DEFAULT_APPEARANCE.accent) delete root.dataset.accent;
   else root.dataset.accent = a.accent;
   void applyZoom(a.scale);
 }

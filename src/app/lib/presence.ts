@@ -47,7 +47,7 @@ export function useLingering<T>(value: T | null | undefined, ms = EXIT_MS): { va
  * popup) leave it open.
  */
 const stack: symbol[] = [];
-const LAYERS = ".palette, .palette-scrim, .island, .tip, .menu, [data-dismiss-ignore], [role='dialog'][aria-modal='true']";
+const LAYERS = ".palette, .palette-scrim, .status-menu, .toasts, .tip, .menu, [data-dismiss-ignore], [role='dialog'][aria-modal='true']";
 
 export function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement | null>, opts: { outside?: boolean } = {}): void {
   const outside = opts.outside !== false;

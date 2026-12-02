@@ -34,6 +34,10 @@ export interface StartRun {
   by?: { id: string; name: string };
   /** What is true right now (src/harness/liveContext.ts), added to the system prompt for this run only. */
   instructions?: string;
+  /** The conversation it continues (engine/conversations.ts); runs through the runs API only. */
+  conversation?: string;
+  /** McBot starts it to bring back the work this agent handed out (engine/teamWork.ts). */
+  report?: { tasks: string[] };
 }
 
 export interface RunnerOptions {
@@ -282,7 +286,7 @@ export class Runner {
     const entry = this.active.get(runId);
     let hermesRunId: string;
     try {
-      hermesRunId = await api.runs.start(req.profile, req.prompt, req.instructions);
+      hermesRunId = await api.runs.start(req.profile, req.prompt, req.instructions, req.conversation);
     } catch (err) {
       const message = (err as Error).message;
       if (GATEWAY_BUSY.test(message) || NOT_LISTENING.test(message)) return message;
@@ -355,7 +359,13 @@ export class Runner {
     const argv = viaApi ? ["runs-api", "/p/" + req.profile + "/v1/runs"] : chatArgv(req.profile, bin ?? undefined);
     const cwd = resolveInside(root, `profiles/${req.profile}/workspace`);
     this.active.set(runId, { child: null, profile: req.profile, startedAt: Date.now() });
-    this.emit(runId, { type: "run.started", boardId: req.boardId, agentNodeId: req.agentNodeId, profile: req.profile, prompt: req.prompt, argv, hermesHome: root, cwd, ...(req.by ? { by: req.by.id, byName: req.by.name } : {}) });
+    this.emit(runId, {
+      type: "run.started", boardId: req.boardId, agentNodeId: req.agentNodeId, profile: req.profile, prompt: req.prompt, argv, hermesHome: root, cwd,
+      ...(req.by ? { by: req.by.id, byName: req.by.name } : {}),
+      // An external Hermes runs one-shot (`hermes chat --oneshot`): each message is a session of its own.
+      ...(viaApi && req.conversation ? { conversation: req.conversation } : {}),
+      ...(req.report ? { report: req.report } : {}),
+    });
 
     const go = viaApi && bin
       ? prepareHermes(bin, root, (line) => this.emit(runId, { type: "run.log", stream: "stderr", line })).then((b) => this.executeApi(runId, req, b))

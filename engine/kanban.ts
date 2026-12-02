@@ -59,7 +59,7 @@ function toView(r: Row, profiles: ReadonlyMap<string, string>, links: Row[], com
   };
 }
 
-function readAll(db: DatabaseSync, profiles: ReadonlyMap<string, string>, where = "", ...params: string[]): TaskView[] {
+function readAll(db: DatabaseSync, profiles: ReadonlyMap<string, string>, where = "", ...params: (string | number)[]): TaskView[] {
   const rows = db.prepare(`SELECT * FROM tasks ${where}`).all(...params) as Row[];
   const links = db.prepare("SELECT parent_id, child_id FROM task_links").all() as Row[];
   const comments = new Map((db.prepare("SELECT task_id, COUNT(*) AS n FROM task_comments GROUP BY task_id").all() as Row[]).map((r) => [String(r.task_id), Number(r.n)]));
@@ -113,6 +113,24 @@ export function readTask(root: string, id: string, profiles: ReadonlyMap<string,
   });
 }
 
+/**
+ * The tasks a profile created between two moments (Unix ms), oldest first: what one run of that agent
+ * handed out when its `kanban_create` answers did not reach McBot whole. Hermes stamps `created_by` with
+ * the creating profile (tools/kanban_tools.py `_persisted_identity`) and `created_at` in seconds.
+ */
+export function tasksCreatedBetween(root: string, profile: string, fromMs: number, toMs: number): TaskView[] {
+  return withDb(root, (db) => readAll(db, new Map(), "WHERE created_by = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at, id",
+    profile, Math.floor(fromMs / 1000), Math.ceil(toMs / 1000))) ?? [];
+}
+
+/**
+ * One dispatcher pass (hermes_cli/kanban_parser.py:363 `dispatch`, "reclaim stale, promote ready, spawn
+ * workers"): ready tasks start now instead of at the gateway's next tick (`kanban.dispatch_interval_seconds`,
+ * 60 by default). Workers are detached (kanban_db_dispatch.py `_default_spawn`, `start_new_session`) and
+ * each task is claimed atomically, so a pass beside the gateway's own never starts a task twice.
+ */
+export const DISPATCH_ARGV = ["kanban", "dispatch", "--json"] as const;
+
 /** Hermes' own task ids: `t_` and hex (hermes_cli/kanban_db.py `_new_task_id`). */
 export const TASK_ID_RE = /^t_[a-f0-9]{4,32}$/;
 
@@ -133,6 +151,11 @@ export interface NewTask {
    * session, up to Hermes' 20; still not done → the card is blocked for a person to review.
    */
   goal?: boolean;
+  /**
+   * Park it in triage (`--triage`, hermes_cli/kanban_parser.py:179): the first step of splitting it across the
+   * team, which `decomposeArgv` then does.
+   */
+  triage?: boolean;
 }
 
 /**
@@ -145,7 +168,43 @@ export function createArgv(t: NewTask): string[] {
   if (t.assignee) argv.push("--assignee", t.assignee);
   for (const p of t.parents ?? []) argv.push("--parent", p);
   if (t.goal) argv.push("--goal");
+  if (t.triage) argv.push("--triage");
   return [...argv, "--", t.title];
+}
+
+/**
+ * Split a triage task across the team (hermes_cli/kanban_parser.py:432 `decompose`, kanban_decompose.py): Hermes
+ * asks a model for a graph of child tasks routed to the profiles by their descriptions, creates and links them, and
+ * the root (its assignee, the lead) wakes when they are done. Run as the lead (`-p <lead>`), whose model plans it
+ * (`auxiliary.kanban_decomposer`, default: the profile's own). Prints one JSON object: {task_id, ok, reason, fanout,
+ * child_ids, new_title}.
+ */
+export const decomposeArgv = (id: string, author: string): string[] => ["kanban", "decompose", id, "--json", `--author=${author}`];
+
+export interface SplitOutcome {
+  ok: boolean;
+  /** The tasks it was split into (none: it stayed one task, or the split failed). */
+  children: string[];
+  reason: string | null;
+}
+
+/** `kanban decompose --json`'s line, tolerant of anything printed before it. */
+export function parseDecompose(stdout: string): SplitOutcome {
+  for (const line of stdout.split("\n").reverse()) {
+    const t = line.trim();
+    if (!t.startsWith("{")) continue;
+    try {
+      const o = JSON.parse(t) as { ok?: unknown; reason?: unknown; child_ids?: unknown };
+      return {
+        ok: o.ok === true,
+        children: Array.isArray(o.child_ids) ? o.child_ids.filter((c): c is string => typeof c === "string" && TASK_ID_RE.test(c)) : [],
+        reason: typeof o.reason === "string" && o.reason ? o.reason : null,
+      };
+    } catch {
+      // not the result line
+    }
+  }
+  return { ok: false, children: [], reason: "Hermes did not say how it went" };
 }
 
 /** argv for a person's action on a task (hermes_cli/kanban_parser.py), with free text after `--`. */

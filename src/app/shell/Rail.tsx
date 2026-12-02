@@ -1,25 +1,31 @@
-import { Command, MoreHorizontal, Pin, PinOff, Settings } from "lucide-react";
+import { MoreHorizontal, Pin, PinOff, Settings, Users } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useApp, viewOf, type Tab } from "../state/store";
 import { REMOTE } from "../lib/engine";
 import { useDismiss } from "../lib/presence";
 import { VIEWS } from "./Palette";
+import { ActivityButton } from "./Island";
+import { useDoctor } from "./DoctorSheet";
+import { unreadCount } from "./TeamPanel";
+import { useBoard } from "../state/board";
+import { AppIcon } from "../lib/appIcon";
 
 /** On another computer's boards: its files, folders, skill library and passwords stay there, so those views are hidden. */
 export const HIDDEN_FOR_GUESTS = new Set(["code", "files", "skills", "passwords"]);
 
-/** The views the rail shows; the rest sit behind "…" (pin them there). Kept per computer. */
+/** The views the rail shows; the rest sit behind "…" (pin them there). Kept per computer. Apps pin as "app:<id>". */
 const PINS_KEY = "mcbot.rail.pins";
 export const DEFAULT_PINS: Tab[] = ["home", "graph", "agents", "tasks", "workflows", "knowledge"];
-function loadPins(): Tab[] {
+const appPin = (id: string) => `app:${id}`;
+function loadPins(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(PINS_KEY) ?? "null") as unknown;
     // Pins from before Knowledge (Skills, Memory, Learn) become Knowledge.
-    if (Array.isArray(v) && v.every((t) => typeof t === "string")) return [...new Set((v as Tab[]).map(viewOf))];
+    if (Array.isArray(v) && v.every((t) => typeof t === "string")) return [...new Set((v as string[]).map((t) => (t.startsWith("app:") ? t : viewOf(t as Tab))))];
   } catch { /* storage unavailable: the default set */ }
   return DEFAULT_PINS;
 }
-function savePins(pins: Tab[]) {
+function savePins(pins: string[]) {
   try { localStorage.setItem(PINS_KEY, JSON.stringify(pins)); } catch { /* not kept, still works */ }
 }
 
@@ -27,10 +33,20 @@ export function Rail() {
   // Memory, Skills and Training are Knowledge's segments: the rail marks Knowledge for them.
   const tab = viewOf(useApp((s) => s.tab));
   const setTab = useApp((s) => s.setTab);
-  const setPalette = useApp((s) => s.setPalette);
   const runs = useApp((s) => s.runs);
+  // One check of the harness: the Activity button counts its errors and its menu lists them with their fix.
+  const findings = useDoctor();
+  const { boardId, graph } = useBoard();
+  const identity = useApp((s) => s.identity);
+  const teamOpen = useApp((s) => s.teamOpen);
+  const unread = teamOpen ? 0 : unreadCount(boardId, graph.messages, identity.name);
   const live = Object.values(runs).filter((r) => r.status === "running").length;
-  const [pins, setPins] = useState<Tab[]>(loadPins);
+  const [pins, setPins] = useState<string[]>(loadPins);
+  // Apps agents built inside McBot (engine/apps.ts): pinned ones, and the one open, sit with the views.
+  const apps = useApp((s) => s.apps);
+  const openApp = useApp((s) => s.openApp);
+  const onApp = (id: string) => tab === "apps" && openApp === id;
+  const shownApps = apps.filter((a) => pins.includes(appPin(a.id)) || onApp(a.id));
   const [more, setMore] = useState(false);
   const moreBtn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -40,7 +56,7 @@ export function Rail() {
   const all = VIEWS.filter((v) => !REMOTE || !HIDDEN_FOR_GUESTS.has(v.tab));
   // Pinned views, plus the one you are on even when it is not pinned (so you always see where you are).
   const shown = all.filter((v) => pins.includes(v.tab) || v.tab === tab);
-  const togglePin = (t: Tab) => {
+  const togglePin = (t: string) => {
     const next = pins.includes(t) ? pins.filter((p) => p !== t) : [...pins, t];
     setPins(next);
     savePins(next);
@@ -67,7 +83,7 @@ export function Rail() {
       ro.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [tab, pins]);
+  }, [tab, pins, openApp, shownApps.length]);
   useLayoutEffect(() => {
     if (y !== null && !ready) requestAnimationFrame(() => setReady(true));
   }, [y, ready]);
@@ -87,12 +103,18 @@ export function Rail() {
           </button>
         );
       })}
+      {shownApps.map((a) => (
+        <button key={`app-${a.id}`} className="rail-btn" aria-current={onApp(a.id) ? "page" : undefined} onClick={() => useApp.getState().showApp(a.id)}
+          data-tip={a.description ? `${a.name} · ${a.description}` : a.name} data-tip-side="right" data-testid={`app-${a.id}`} aria-label={a.name}>
+          <AppIcon app={a} size={17} />
+        </button>
+      ))}
       <button ref={moreBtn} className="rail-btn" aria-label="More views" aria-haspopup="menu" aria-expanded={more} data-tip="More" data-tip-side="right"
         data-testid="rail-more" data-dismiss-ignore onClick={() => setMore((m) => !m)}>
         <MoreHorizontal size={16} />
       </button>
       {more && (
-        <div ref={menu} className="menu rail-menu" role="menu" style={{ left: (r?.right ?? 60) + 8, top: Math.max(8, Math.min((r?.top ?? 200) - 40, window.innerHeight - 40 - all.length * 36)) }}>
+        <div ref={menu} className="menu rail-menu" role="menu" style={{ left: (r?.right ?? 60) + 8, top: Math.max(8, Math.min((r?.top ?? 200) - 40, window.innerHeight - 40 - (all.length + apps.length + (apps.length ? 1 : 0)) * 36)) }}>
           {all.map((v) => {
             const key = VIEWS.indexOf(v);
             const pinned = pins.includes(v.tab);
@@ -110,11 +132,32 @@ export function Rail() {
               </div>
             );
           })}
+          {apps.length > 0 && <div className="rail-menu-sep" role="separator" />}
+          {apps.map((a) => {
+            const pinned = pins.includes(appPin(a.id));
+            return (
+              <div key={`app-${a.id}`} className="rail-menu-row" data-testid="rail-app">
+                <button role="menuitem" className="grow" aria-current={onApp(a.id) ? "page" : undefined} onClick={() => { useApp.getState().showApp(a.id); setMore(false); }}>
+                  <span className="rail-menu-icon"><AppIcon app={a} size={15} /></span>
+                  <span className="grow">{a.name}</span>
+                </button>
+                <button className="icon-btn sm rail-pin" aria-pressed={pinned} aria-label={pinned ? `Unpin ${a.name}` : `Pin ${a.name}`}
+                  data-tip={pinned ? "Unpin from the side" : "Pin to the side"} onClick={() => togglePin(appPin(a.id))}>
+                  {pinned ? <PinOff size={13} /> : <Pin size={13} />}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
       <div className="rail-foot">
-        <button className="rail-btn" aria-current={tab === "settings" ? "page" : undefined} onClick={() => useApp.getState().openSettings()} data-tip="Settings  ⌘," data-tip-side="right" data-testid="tab-settings" aria-label="Settings"><Settings size={16} /></button>
-        <button className="rail-btn" onClick={() => setPalette(true)} data-tip="Commands  ⌘K" data-tip-side="right" aria-label="Commands"><Command size={15} /></button>
+        <ActivityButton findings={findings} />
+        <button className="rail-btn" aria-pressed={teamOpen} onClick={() => useApp.getState().setTeamOpen(!useApp.getState().teamOpen)} data-dismiss-ignore
+          data-tip="Team" data-tip-side="right" data-testid="presence" aria-label="Team">
+          <Users size={17} />
+          {unread > 0 && <span className="badge quiet" data-testid="team-unread">{unread}</span>}
+        </button>
+        <button className="rail-btn" aria-current={tab === "settings" ? "page" : undefined} onClick={() => useApp.getState().openSettings()} data-tip="Settings  ⌘," data-tip-side="right" data-testid="tab-settings" aria-label="Settings"><Settings size={17} /></button>
       </div>
     </nav>
   );

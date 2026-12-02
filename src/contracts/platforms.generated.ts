@@ -34,14 +34,6 @@ export const PLATFORMS = {
     ],
     allowedUsersEnv: "BUZZ_ALLOWED_USERS",
   },
-  "dingtalk": {
-    label: "DingTalk",
-    required: [
-      { env: "DINGTALK_CLIENT_ID", secret: false, prompt: "DingTalk Client ID (app key)", url: "https://open-dev.dingtalk.com" },
-      { env: "DINGTALK_CLIENT_SECRET", secret: true, prompt: "DingTalk Client Secret", url: "https://open-dev.dingtalk.com" },
-    ],
-    allowedUsersEnv: "DINGTALK_ALLOWED_USERS",
-  },
   "discord": {
     label: "Discord",
     required: [
@@ -57,14 +49,6 @@ export const PLATFORMS = {
       { env: "EMAIL_SMTP_HOST", secret: false, prompt: "SMTP host" },
     ],
     allowedUsersEnv: "EMAIL_ALLOWED_USERS",
-  },
-  "feishu": {
-    label: "Feishu / Lark",
-    required: [
-      { env: "FEISHU_APP_ID", secret: false, prompt: "Feishu App ID", url: "https://open.feishu.cn/" },
-      { env: "FEISHU_APP_SECRET", secret: true, prompt: "Feishu App Secret", url: "https://open.feishu.cn/" },
-    ],
-    allowedUsersEnv: "FEISHU_ALLOWED_USERS",
   },
   "google_chat": {
     label: "Google Chat",
@@ -121,14 +105,6 @@ export const PLATFORMS = {
     ],
     allowedUsersEnv: "PHOTON_ALLOWED_USERS",
   },
-  "qqbot": {
-    label: "QQ Bot",
-    required: [
-      { env: "QQ_APP_ID", secret: false, prompt: "QQ App ID", url: "https://q.qq.com" },
-      { env: "QQ_CLIENT_SECRET", secret: true, prompt: "QQ Client Secret" },
-    ],
-    allowedUsersEnv: "QQ_ALLOWED_USERS",
-  },
   "raft": {
     label: "Raft",
     required: [
@@ -183,22 +159,6 @@ export const PLATFORMS = {
       { env: "TELEGRAM_BOT_TOKEN", secret: true, prompt: "Telegram bot token", url: "https://t.me/BotFather" },
     ],
     allowedUsersEnv: "TELEGRAM_ALLOWED_USERS",
-  },
-  "wecom": {
-    label: "WeCom (Enterprise WeChat)",
-    required: [
-      { env: "WECOM_BOT_ID", secret: false, prompt: "WeCom bot ID" },
-      { env: "WECOM_SECRET", secret: true, prompt: "WeCom secret" },
-    ],
-    allowedUsersEnv: "WECOM_ALLOWED_USERS",
-  },
-  "weixin": {
-    label: "Weixin / WeChat",
-    required: [
-      { env: "WEIXIN_ACCOUNT_ID", secret: false, prompt: "iLink Bot account ID" },
-      { env: "WEIXIN_TOKEN", secret: true, prompt: "iLink Bot token" },
-    ],
-    allowedUsersEnv: "WEIXIN_ALLOWED_USERS",
   },
   "whatsapp": {
     label: "WhatsApp",

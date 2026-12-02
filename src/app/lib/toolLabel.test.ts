@@ -7,4 +7,8 @@ describe("toolLabel", () => {
     expect(toolLabel("mcp__files__list_directory")).toBe("Files: list directory");
     expect(toolLabel("web_search")).toBe("Web search");
   });
+  it("says what an agent did on the task board", () => {
+    expect(toolLabel("kanban_create")).toBe("Handed off");
+    expect(toolLabel("kanban_complete")).toBe("Finished the task");
+  });
 });

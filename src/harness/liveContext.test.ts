@@ -23,7 +23,7 @@ describe("what an agent knows right now", () => {
       LIVE_HEAD,
       "Your tasks on the board. Each runs in a session of its own; this chat knows only what is listed here.",
       `- "make new tab sheets" (t_ab12): you are working on it in its own run, for 32 min; 14 steps so far, the last 1 min ago (write_file src/app/Sheets.tsx). From Kacper: "mke new tab in this tab with docs and sheets so i can edit and export etc"`,
-      "When the person asks about this work, answer from this list: what the run is doing, how long it has taken, and that its result will appear on the task in Tasks.",
+      "When the person asks about this work, answer from this list: what the run is doing, how long it has taken, and that its result lands on the task in Tasks; work you handed out comes back to this chat when it is done.",
     ].join("\n"));
   });
 

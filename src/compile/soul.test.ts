@@ -18,7 +18,7 @@ describe("renderSoul", () => {
     const team = [agent({ name: "editor" }), agent({ name: "writer", displayName: "Writer", description: "Writes the posts." })];
     expect(renderSoul(agent({ soul: "You lead the launch.\n" }), team)).toBe(
       "You lead the launch.\n\n## Team\n\n"
-      + "You can hand work to these agents. Give each piece of work to one of them as a task with `kanban_create` (assignee: their ID, and a body that says what done looks like), then follow it with `kanban_show`.\n\n"
+      + "You can hand work to these agents. Give each piece to the one it fits as a task with `kanban_create` (assignee: their ID; a body that says what done looks like and what to give back). Each works on it in a session of its own, and McBot shows that work as it happens. When everything you handed out is settled, McBot brings the results back to you in this chat: then bring them together for the person.\n\n"
       + "- `editor`\n- `writer` (Writer): Writes the posts.\n",
     );
     expect(renderSoul(agent({ displayName: "Lead" }), team.slice(0, 1))).toMatch(/^# Lead\n\n## Team\n/);
@@ -40,6 +40,7 @@ describe("where an agent works", () => {
     expect(renderWhere({ models: [{ model: "qwen3:8b", where: "on this computer" }, { model: "gpt-5", where: "through OpenAI" }], tools: ["files", "Image maker (OpenRouter)"], skills: true })).toBe(
       "## Where you work\n\n" +
       "You are an agent in McBot Studio, a desktop app where people build a team of AI agents on a board and work with them. Hermes Agent runs you. People set your model, tools and team on the board; you can't change them.\n\n" +
+      "Your turn ends with your answer: say what you did and what came of it. Never say you are working on something in the background; nothing runs after your answer unless you set it up, such as a task or a schedule.\n\n" +
       "- **Model:** `qwen3:8b` on this computer; if it can't answer: `gpt-5` through OpenAI.\n" +
       "- **Tools from the board:** files, Image maker (OpenRouter).\n\n" +
       GUIDE_POINTER,

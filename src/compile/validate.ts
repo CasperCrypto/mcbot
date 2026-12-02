@@ -104,6 +104,9 @@ function describe(path: PropertyKey[], message: string, raw: { nodes?: unknown }
     const n = raw.nodes[path[1]] as { id?: unknown; kind?: unknown; data?: Record<string, unknown> } | undefined;
     const who = [n?.data?.displayName, n?.data?.label, n?.data?.name, n?.id].find((v) => typeof v === "string" && v.trim()) ?? `#${path[1]}`;
     const field = path[2] === "data" && typeof path[3] === "string" ? FIELD[path[3]] ?? path[3] : null;
+    // A chat app on a platform Hermes no longer ships (v0.23.6 moved DingTalk, Feishu, QQ, WeCom and Weixin
+    // out of its core into its plugin catalog): say so, instead of listing every platform it does ship.
+    if (n?.kind === "channel" && path[3] === "platform") return `Chat app "${String(who)}": ${String(n.data?.platform)} isn't a chat app Hermes ships any more. Remove it.`;
     const what = field ? (required ? `${field} is required` : `${field}: ${message}`) : message;
     return `${KIND[String(n?.kind)] ?? "Node"} "${String(who)}": ${what}`;
   }

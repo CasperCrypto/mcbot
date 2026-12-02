@@ -295,6 +295,13 @@ export interface TaskWork {
   lastAt: number | null;
 }
 
+/** A task just split across the team (`POST /api/tasks` with `split`): the tasks it became, or why it stayed one. */
+export interface SplitView {
+  ok: boolean;
+  children: string[];
+  reason: string | null;
+}
+
 export interface TaskDetail extends TaskView {
   thread: TaskComment[];
   attempts: TaskAttempt[];
@@ -381,6 +388,55 @@ export interface TasksView {
   tasks: TaskView[];
   /** Tasks only start while the gateway runs: its dispatcher hands ready tasks to their agents. */
   gateway: boolean;
+}
+
+/**
+ * Work the team does outside McBot's own runs: Hermes' task board, where an agent works a task handed to it
+ * in a session of its own (src/harness/teamWork.ts). Pushed live (`event: work`) so windows show it as it happens.
+ */
+export interface WorkItem {
+  taskId: string;
+  title: string;
+  /** The agent doing it (its Hermes profile) and that agent's block on this board. */
+  profile: string | null;
+  agentNodeId: string | null;
+  status: TaskStatus;
+  /** Who handed it out: an agent's profile, or a person. */
+  createdBy: string | null;
+  /** When work on it started (running) or it was created, Unix ms. */
+  startedAt: number | null;
+  /** The newest step while it runs: the tool and what it was called on. */
+  step: { tool: string; detail: string } | null;
+  steps: number;
+  /** When its agent last did anything, Unix ms. */
+  lastAt: number | null;
+  /** What came of it (done) or why it stopped (blocked). */
+  result: string | null;
+  completedAt: number | null;
+}
+
+export interface WorkView {
+  boardId: string;
+  items: WorkItem[];
+}
+
+/** An app agents built inside McBot (engine/apps.ts): a folder in the shared files' apps/. */
+export interface AppInfo {
+  id: string;
+  name: string;
+  /** An emoji or a letter or two (app.json `icon`), shown when the app has no icon.svg. */
+  icon: string;
+  description: string;
+  /** It has an icon.svg: a one-colour glyph for the rail (`GET /api/apps/icon`). */
+  glyph: boolean;
+  /** When any of its files last changed (Unix ms): an open app reloads when it moves. */
+  updatedAt: number;
+}
+
+export interface AppsView {
+  apps: AppInfo[];
+  /** Where the engine serves them: `<base>/<id>/index.html` (a secret per engine start). */
+  base: string;
 }
 
 /** What a person can do to a task (each is one `hermes kanban` command). */

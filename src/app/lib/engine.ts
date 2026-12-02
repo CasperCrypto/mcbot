@@ -1,5 +1,5 @@
 /** Thin client for the local engine (engine/server.ts). */
-import type { CatalogPlugin, InstalledPlugin, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob } from "../../contracts/api";
+import type { CatalogPlugin, InstalledPlugin, ProfileSkill, SkillSearchResult, SkillsView, AgentMemoryView, BoardExport, BoardInfo, CompileResponse, CostReport, Diagnostics, FsBrowse, FsListing, FsPreview, FsRoot, Health, HermesInfo, MemoryFileView, AgentSchedules, SetupDetect, SetupProfile, SetupState, SharingView, GuestView, GitHubRepoView, LoginView, SignInView, TaskAction, UpdateView, TaskDetail, TasksView, TaskView, LearnExport, LearnView, DocUpload, TrainJob, WorkView, AppsView, SplitView } from "../../contracts/api";
 import type { HarnessVersion } from "../../harness/versions";
 import type { Graph } from "../../contracts/graph";
 import type { RunEvent, RunSummary } from "../../contracts/run";
@@ -85,6 +85,18 @@ const http = {
   runs: (boardId: string) => call<RunSummary[]>("GET", `/api/runs?boardId=${encodeURIComponent(boardId)}`),
   run: (runId: string) => call<RunEvent[]>("GET", `/api/runs/${runId}`),
   startRun: (boardId: string, agentNodeId: string, prompt: string) => call<{ runId: string }>("POST", "/api/runs", { boardId, agentNodeId, prompt }),
+  /** "New chat": the agent's next message starts a new conversation (engine/conversations.ts). */
+  newChat: (boardId: string, agentNodeId: string) => call<{ conversation: string }>("POST", "/api/conversations/new", { boardId, agentNodeId }),
+  /** Apps agents built inside McBot (engine/apps.ts): this computer's windows only. */
+  apps: () => call<AppsView>("GET", "/api/apps"),
+  appIcon: (app: string) => call<{ svg: string }>("GET", `/api/apps/icon?app=${encodeURIComponent(app)}`),
+  appData: (app: string, key: string) => call<{ value: unknown }>("GET", `/api/apps/data?app=${encodeURIComponent(app)}&key=${encodeURIComponent(key)}`),
+  appKeys: (app: string) => call<{ keys: string[] }>("GET", `/api/apps/data?app=${encodeURIComponent(app)}`),
+  saveAppData: (app: string, key: string, value: unknown) => call<{ saved: string }>("POST", "/api/apps/data", { app, key, value }),
+  /** The demo has no engine to serve an app: its page as text, drawn in the frame itself (null on the desktop). */
+  appPage: async (_app: string): Promise<string | null> => null,
+  /** The team's work on Hermes' board right now (engine/teamWork.ts); `subscribeWork` follows it. */
+  work: (boardId: string) => call<WorkView>("GET", `/api/work?boardId=${encodeURIComponent(boardId)}`),
   answerRun: (runId: string, choice: string) => call<{ answered: string }>("POST", `/api/runs/${runId}/approval`, { choice }),
   /** Training in the cloud: the board's jobs (their state asked of the provider), start one, cancel one. */
   trainJobs: (boardId: string) => call<TrainJob[]>("GET", `/api/train?boardId=${encodeURIComponent(boardId)}`),
@@ -156,7 +168,7 @@ const http = {
   revealLogin: (id: string) => call<{ username: string; password: string; host: string }>("POST", "/api/logins/reveal", { id }),
   tasks: (boardId: string) => call<TasksView>("GET", `/api/tasks?boardId=${encodeURIComponent(boardId)}`),
   task: (boardId: string, id: string) => call<TaskDetail>("GET", `/api/tasks/one?boardId=${encodeURIComponent(boardId)}&id=${encodeURIComponent(id)}`),
-  createTask: (boardId: string, t: { title: string; body: string; assignee: string | null; by: string; parents?: string[]; goal?: boolean }) => call<TaskView>("POST", "/api/tasks", { boardId, ...t }),
+  createTask: (boardId: string, t: { title: string; body: string; assignee: string | null; by: string; parents?: string[]; goal?: boolean; split?: boolean }) => call<TaskView & { split?: SplitView }>("POST", "/api/tasks", { boardId, ...t }),
   schedules: (boardId: string) => call<AgentSchedules[]>("GET", `/api/schedules?boardId=${encodeURIComponent(boardId)}`),
   createSchedule: (boardId: string, s: { profile: string; when: string; prompt: string; name: string }) => call<AgentSchedules>("POST", "/api/schedules", { boardId, ...s }),
   actOnSchedule: (boardId: string, profile: string, id: string, action: "pause" | "resume" | "run" | "remove") => call<AgentSchedules>("POST", "/api/schedules/act", { boardId, profile, id, action }),
@@ -195,7 +207,7 @@ export interface HarnessChange { boardId: string; agent: string; changed: string
  * A window that joined another computer gets its events over a WebSocket: a Cloudflare quick tunnel
  * carries no Server-Sent Events. One socket, shared by every listener, reconnecting on its own.
  */
-type Frame = { run?: RunEvent; harness?: HarnessChange };
+type Frame = { run?: RunEvent; harness?: HarnessChange; work?: WorkView };
 const listeners = new Set<(f: Frame) => void>();
 const statusListeners = new Set<(up: boolean) => void>();
 let socket: WebSocket | null = null;
@@ -209,7 +221,7 @@ function openSocket(): void {
     if (socket !== ws) return;
     try {
       const f = JSON.parse(String(m.data)) as Frame;
-      if (f.run || f.harness) for (const l of listeners) l(f);
+      if (f.run || f.harness || f.work) for (const l of listeners) l(f);
     } catch {
       /* a malformed frame is skipped */
     }
@@ -238,33 +250,66 @@ function listen(onFrame: (f: Frame) => void, onStatus?: (up: boolean) => void): 
   };
 }
 
+/**
+ * This computer's own windows get every live event over one Server-Sent Events stream, shared by every
+ * subscriber: run events as plain messages, `harness` and `work` as named events. One stream, not one per
+ * subscriber: a browser keeps only a few connections open to one host.
+ */
+interface SseUse {
+  open?(): void;
+  error?(): void;
+  message?(data: string): void;
+  named?: { event: "harness" | "work"; on(data: string): void };
+}
+const sseUses = new Set<SseUse>();
+let sse: EventSource | null = null;
+function useSse(u: SseUse): () => void {
+  sseUses.add(u);
+  if (!sse) {
+    const es = new EventSource(`${ENGINE_HTTP}/api/events`);
+    sse = es;
+    es.onopen = () => { for (const x of sseUses) x.open?.(); };
+    es.onerror = () => { for (const x of sseUses) x.error?.(); };
+    es.onmessage = (m) => { for (const x of sseUses) x.message?.(m.data); };
+    for (const event of ["harness", "work"] as const) {
+      es.addEventListener(event, (m) => { for (const x of sseUses) if (x.named?.event === event) x.named.on((m as MessageEvent<string>).data); });
+    }
+  } else if (sse.readyState === EventSource.OPEN) u.open?.();
+  return () => {
+    sseUses.delete(u);
+    if (!sseUses.size) {
+      sse?.close();
+      sse = null;
+    }
+  };
+}
+const parsed = <T,>(on: (v: T) => void) => (data: string) => {
+  try {
+    on(JSON.parse(data) as T);
+  } catch {
+    /* a malformed frame is skipped, the stream continues */
+  }
+};
+
 export function subscribeHarness(onChange: (c: HarnessChange) => void): () => void {
   if (DEMO) return () => undefined;
   if (REMOTE) return listen((f) => { if (f.harness) onChange(f.harness); });
-  const es = new EventSource(`${ENGINE_HTTP}/api/events`);
-  es.addEventListener("harness", (m) => {
-    try {
-      onChange(JSON.parse((m as MessageEvent<string>).data) as HarnessChange);
-    } catch {
-      /* skipped */
-    }
-  });
-  return () => es.close();
+  return useSse({ named: { event: "harness", on: parsed(onChange) } });
+}
+
+/**
+ * The team's work on Hermes' board, live (engine/teamWork.ts): a new view of a board whenever it changes.
+ * The demo has no stream; the app asks it again on a timer.
+ */
+export function subscribeWork(onWork: (v: WorkView) => void): () => void {
+  if (DEMO) return () => undefined;
+  if (REMOTE) return listen((f) => { if (f.work) onWork(f.work); });
+  return useSse({ named: { event: "work", on: parsed(onWork) } });
 }
 
 /** Live run events for every run, from the engine's SSE stream. Reconnects on its own. */
 export function subscribeRunEvents(onEvent: (e: RunEvent) => void, onStatus?: (connected: boolean) => void): () => void {
   if (DEMO) return subscribeDemoEvents(onEvent, onStatus);
   if (REMOTE) return listen((f) => { if (f.run) onEvent(f.run); }, onStatus);
-  const es = new EventSource(`${ENGINE_HTTP}/api/events`);
-  es.onopen = () => onStatus?.(true);
-  es.onerror = () => onStatus?.(false);
-  es.onmessage = (m) => {
-    try {
-      onEvent(JSON.parse(m.data) as RunEvent);
-    } catch {
-      /* a malformed frame is skipped, the stream continues */
-    }
-  };
-  return () => es.close();
+  return useSse({ open: () => onStatus?.(true), error: () => onStatus?.(false), message: parsed(onEvent) });
 }

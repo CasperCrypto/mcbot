@@ -8,6 +8,8 @@
 .react-flow__edge.live .react-flow__edge-path { stroke: var(--run); stroke-width: 2; stroke-dasharray: 6 6; animation: flow 0.9s linear infinite; }
 .react-flow__edge.problem .react-flow__edge-path { stroke: var(--fail); stroke-dasharray: 4 4; }
 .react-flow__edge.handoff .react-flow__edge-path { stroke: var(--text-2); stroke-width: 1.8; }
+/* A hand-off whose task is being worked on now (lib/teamWork.ts). */
+.react-flow__edge.handoff.live .react-flow__edge-path { stroke: var(--run); stroke-width: 2; stroke-dasharray: 6 6; animation: flow 0.9s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -24; } }
 .react-flow__handle { width: 10px; height: 10px; background: var(--bg-main); border: 2px solid rgb(var(--tint-rgb) / 0.28); opacity: 0; transition: opacity var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
 .react-flow__node:hover .react-flow__handle, .react-flow__node.selected .react-flow__handle, .react-flow__handle.connectingfrom, .react-flow.connecting .react-flow__handle { opacity: 1; }

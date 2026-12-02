@@ -11,6 +11,8 @@
  *   "what is 2+2" / "2+2"       → "4"
  *   anything else               → "Stub model here. You asked: <message>"
  * Requests without `tools` (Hermes' title generation, compression) always get text.
+ * Hermes' kanban decomposer (its system prompt names "Kanban decomposer") gets a graph of up to three tasks,
+ * one per profile in its roster, so a split across the team runs offline (hermes_cli/kanban_decompose.py).
  *
  * POST /images/generations answers like OpenAI's Images API with a 1×1 PNG, so
  * Hermes' image maker (provider openai, OPENAI_BASE_URL → here) runs offline.
@@ -54,7 +56,21 @@ function text(content: unknown): string {
 
 const tokens = (s: string) => Math.max(1, Math.ceil(s.length / 4));
 
+/** Hermes' decomposer asks for a JSON task graph routed to the roster it lists ("  - <name>: <description>"). */
+function decomposition(req: ChatRequest): Reply | null {
+  const sys = (req.messages ?? []).filter((m) => m.role === "system").map((m) => text(m.content)).join("\n");
+  if (!sys.includes("Kanban decomposer")) return null;
+  const user = text([...(req.messages ?? [])].reverse().find((m) => m.role === "user")?.content);
+  const roster = [...user.matchAll(/^\s+- ([a-z0-9][a-z0-9_-]*)(?: ⚠ undescribed)?: /gm)].map((m) => m[1]!);
+  const title = /^Title: (.*)$/m.exec(user)?.[1]?.trim() ?? "the work";
+  // One part per profile it lists, up to three, in its order (the root's "default" profile too, as a model may).
+  const tasks = roster.slice(0, 3).map((name, i) => ({ title: `Part ${i + 1} of ${title}`, body: `Do part ${i + 1}. call:kanban_complete {"summary":"Part ${i + 1} done"}`, assignee: name, parents: [] }));
+  return { kind: "text", text: JSON.stringify({ fanout: tasks.length > 1, rationale: "Two parts in parallel.", tasks }) };
+}
+
 export function decide(req: ChatRequest): Reply {
+  const planned = decomposition(req);
+  if (planned) return planned;
   const msgs = req.messages ?? [];
   const last = msgs[msgs.length - 1];
   const offered = new Set((req.tools ?? []).map((t) => t.function?.name).filter(Boolean));

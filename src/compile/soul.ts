@@ -19,8 +19,16 @@ export function renderKnowledge(brief: Brief | undefined): string | null {
 export const WHERE_HEAD = "## Where you work";
 export const WHERE_INTRO =
   "You are an agent in McBot Studio, a desktop app where people build a team of AI agents on a board and work with them. Hermes Agent runs you. People set your model, tools and team on the board; you can't change them.";
+/**
+ * Every agent: a chat turn ends with its answer. Without this an agent says "I'm working on it" and
+ * nothing is (src/harness/read.ts drops it with the section; older SOUL.md files without it still read).
+ */
+export const WHERE_TURN =
+  "Your turn ends with your answer: say what you did and what came of it. Never say you are working on something in the background; nothing runs after your answer unless you set it up, such as a task or a schedule.";
 /** The skill that explains McBot (compile/mcbotGuide.ts), named in the section when the agent can load skills. */
-export const GUIDE_POINTER = "For questions about McBot itself (its views, Learn, Share, Cost, settings), load the `mcbot-studio` skill.";
+export const GUIDE_POINTER = "For questions about McBot itself (its views, Learn, Share, Cost, settings), or to build an app inside it, load the `mcbot-studio` skill.";
+/** The pointer SOUL.md files compiled before apps carry (src/harness/read.ts still drops it). */
+export const GUIDE_POINTER_V1 = "For questions about McBot itself (its views, Learn, Share, Cost, settings), load the `mcbot-studio` skill.";
 
 /**
  * What an agent's harness says about it, for its "Where you work" section. Only what Hermes' own files
@@ -44,8 +52,15 @@ export function renderWhere(f: WhereFacts): string {
     facts.push(`- **Model:** \`${main!.model}\` ${main!.where}${backups.length ? `; if it can't answer: ${backups.map((m) => `\`${m.model}\` ${m.where}`).join(", then ")}` : ""}.`);
   }
   if (f.tools.length) facts.push(`- **Tools from the board:** ${f.tools.join(", ")}.`);
-  return [WHERE_HEAD, WHERE_INTRO, ...(facts.length ? [facts.join("\n")] : []), ...(f.skills ? [GUIDE_POINTER] : [])].join("\n\n");
+  return [WHERE_HEAD, WHERE_INTRO, WHERE_TURN, ...(facts.length ? [facts.join("\n")] : []), ...(f.skills ? [GUIDE_POINTER] : [])].join("\n\n");
 }
+
+/**
+ * The "Team" paragraph: how to hand work out, and what happens then (engine/teamWork.ts brings the results
+ * back to the lead's chat). It opens with the sentence src/harness/read.ts recognizes.
+ */
+export const TEAM_TEXT =
+  "You can hand work to these agents. Give each piece to the one it fits as a task with `kanban_create` (assignee: their ID; a body that says what done looks like and what to give back). Each works on it in a session of its own, and McBot shows that work as it happens. When everything you handed out is settled, McBot brings the results back to you in this chat: then bring them together for the person.";
 
 /**
  * <profile>/SOUL.md — injected verbatim as slot #1 of the system prompt
@@ -76,7 +91,7 @@ export function renderSoul(agent: AgentData, team: readonly AgentData[] = [], br
     ...(where ? [renderWhere(where)] : []),
     ...(team.length ? [
       "## Team",
-      "You can hand work to these agents. Give each piece of work to one of them as a task with `kanban_create` (assignee: their ID, and a body that says what done looks like), then follow it with `kanban_show`.",
+      TEAM_TEXT,
       lines.join("\n"),
     ] : []),
   ].join("\n\n"));

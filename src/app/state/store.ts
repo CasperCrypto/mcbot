@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import type { Scene } from "../chat/drawing";
-import type { BoardInfo, CompileResponse, Health, SetupState } from "../../contracts/api";
+import type { AppInfo, AppsView, BoardInfo, CompileResponse, Health, SetupState, WorkItem, WorkView } from "../../contracts/api";
 import { summarizeRun, type RunEvent, type RunSummary } from "../../contracts/run";
 import { loadIdentity, saveIdentity, type Identity } from "../lib/identity";
 import { applyAppearance, loadAppearance, saveAppearance, type Appearance } from "../lib/appearance";
 import type { Rating } from "../../harness/learn";
 
-export type Tab = "home" | "graph" | "agents" | "tasks" | "code" | "browser" | "workflows" | "knowledge" | "memory" | "skills" | "files" | "passwords" | "cost" | "learn" | "team" | "settings";
+export type Tab = "home" | "graph" | "agents" | "tasks" | "code" | "browser" | "workflows" | "knowledge" | "memory" | "skills" | "files" | "passwords" | "cost" | "learn" | "team" | "settings" | "apps";
 
 /** Memory, Skills and Training are segments of Knowledge: the view (and the rail) they belong to. */
 export const viewOf = (t: Tab): Tab => (t === "memory" || t === "skills" || t === "learn" ? "knowledge" : t === "code" ? "files" : t);
@@ -41,6 +41,8 @@ interface State {
   onDisk: Record<string, "fresh" | "stale"> | null;
   events: Record<string, RunEvent[]>;
   runs: Record<string, RunSummary>;
+  /** The team's work on Hermes' board (engine/teamWork.ts): tasks agents handed each other, live. This board's. */
+  work: WorkItem[];
   /** Thumbs up / down on this board's answers (Learn), by run id. */
   ratings: Record<string, Rating>;
   toasts: Toast[];
@@ -98,6 +100,10 @@ interface State {
   chatAgentId: string | null;
   /** The task open in Tasks, or "new" for the new-task form. */
   openTask: string | null;
+  /** Apps agents built inside McBot (engine/apps.ts), where the engine serves them, and the one open. */
+  apps: AppInfo[];
+  appsBase: string;
+  openApp: string | null;
   /** First-launch setup: null until the engine answers. */
   setup: SetupState | null;
 
@@ -140,6 +146,9 @@ interface State {
   setFreshNote(id: string | null): void;
   openChat(agentNodeId: string | null): void;
   showTask(id: string | null, tab?: boolean): void;
+  setApps(view: AppsView): void;
+  /** Open an app (its view, with its icon in the rail while it is open). */
+  showApp(id: string): void;
   setSetup(setup: SetupState | null): void;
   setBoard(id: string | null): void;
   setBoards(b: BoardInfo[]): void;
@@ -152,6 +161,8 @@ interface State {
   selectRun(runId: string | null): void;
   setCompile(patch: Partial<Pick<State, "compileOpen" | "compileBusy" | "compile" | "drift" | "onDisk">>): void;
   loadRuns(list: RunSummary[]): void;
+  /** A new view of a board's work (kept only for the board that is open). */
+  setWork(view: WorkView): void;
   loadEvents(runId: string, events: RunEvent[]): void;
   applyEvent(e: RunEvent): void;
   toast(t: Omit<Toast, "id">): void;
@@ -186,6 +197,7 @@ export const useApp = create<State>((set, get) => ({
   onDisk: null,
   events: {},
   runs: {},
+  work: [],
   toasts: [],
   notices: [],
   paletteOpen: false,
@@ -279,6 +291,11 @@ export const useApp = create<State>((set, get) => ({
   openChat: (chatAgentId) => set({ chatAgentId, tab: "agents" }),
   openTask: null,
   showTask: (openTask, tab = true) => set(tab ? { openTask, tab: "tasks", paletteOpen: false } : { openTask }),
+  apps: [],
+  appsBase: "",
+  openApp: null,
+  setApps: (view) => set((s) => (JSON.stringify(s.apps) === JSON.stringify(view.apps) && s.appsBase === view.base ? {} : { apps: view.apps, appsBase: view.base })),
+  showApp: (openApp) => set({ openApp, tab: "apps", paletteOpen: false }),
   setup: null,
   setSetup: (setup) => set({ setup }),
   setBoard: (boardId) => {
@@ -287,7 +304,7 @@ export const useApp = create<State>((set, get) => ({
     } catch {
       /* remembered for this session only */
     }
-    set({ boardId, selectedNodeId: null, selectedRunId: null, chatAgentId: null, openTask: null, compile: null, compileOpen: false, drift: null, onDisk: null, events: {}, runs: {} });
+    set({ boardId, selectedNodeId: null, selectedRunId: null, chatAgentId: null, openTask: null, compile: null, compileOpen: false, drift: null, onDisk: null, events: {}, runs: {}, work: [] });
   },
   setBoards: (boards) => set({ boards }),
   setHealth: (health, engineUp) => set({ health, engineUp }),
@@ -309,6 +326,7 @@ export const useApp = create<State>((set, get) => ({
   selectRun: (selectedRunId) => set({ selectedRunId }),
   setCompile: (patch) => set(patch),
   loadRuns: (list) => set((s) => ({ runs: { ...Object.fromEntries(list.map((r) => [r.runId, r])), ...liveOnly(s.runs, list) } })),
+  setWork: (view) => set((s) => (view.boardId === s.boardId ? { work: view.items } : {})),
   loadEvents: (runId, events) =>
     set((s) => {
       const summary = summarizeRun(events);

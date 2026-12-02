@@ -1,13 +1,13 @@
 /**
  * The window's floating layers: pop-up menus (pickers, the board's context menu), sheets and ⌘K
- * (dialogs), side panels, and the island when it opens or grows (its notices too). A native page
+ * (dialogs), side panels, the Activity menu and the toasts at the bottom right. A native page
  * (the Browser view's child webview on macOS and Windows) draws above all of them, so it steps aside
  * while any of them overlaps it (`useLayersOver`), wherever the layer comes from: nothing has to
  * register. Tooltips don't count; they come and go with the pointer.
  */
 import { useEffect, useState, type RefObject } from "react";
 
-export const LAYER_SELECTOR = ".menu, .palette, .palette-scrim, [role='dialog'], .island";
+export const LAYER_SELECTOR = ".menu, .palette, .palette-scrim, [role='dialog'], .status-menu, .toasts";
 
 export interface Box {
   left: number;
@@ -30,8 +30,7 @@ export function layersOver(area: { getBoundingClientRect(): Box; contains(other:
 
 /**
  * True while a floating layer covers the element: checked on every change to the page's elements, again
- * as a layer settles, and when a transition ends (the island grows and shrinks with a spring after its
- * class changes).
+ * as a layer settles, and when a transition or animation ends (a sheet or a toast arriving).
  */
 export function useLayersOver(ref: RefObject<HTMLElement | null>, enabled: boolean): boolean {
   const [over, setOver] = useState(false);
@@ -58,7 +57,7 @@ export function useLayersOver(ref: RefObject<HTMLElement | null>, enabled: boole
     const watch = new MutationObserver(changed);
     watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "open", "data-closing"] });
     window.addEventListener("resize", changed);
-    // A layer that grows or shrinks with a transition (the island's spring) is checked again when it ends.
+    // A layer that arrives with a transition or an animation is checked again when it ends.
     document.addEventListener("transitionend", soon, true);
     document.addEventListener("animationend", soon, true);
     check();

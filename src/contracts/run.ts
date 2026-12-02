@@ -14,7 +14,9 @@
  * events map to the same shapes, plus `run.approval` when Hermes asks the person before a risky
  * action and `run.approval.settled` once answered (added in v1, additively), and `run.question` when
  * the agent asks the person something (Hermes' clarify tool) with `run.question.settled` once it is
- * answered, skipped or timed out (added in v1, additively).
+ * answered, skipped or timed out (added in v1, additively). `run.handoff` names a task the agent handed
+ * a teammate (Hermes' `kanban_create`), and `run.started` says which conversation the run continues and,
+ * for McBot's report-back runs, which finished tasks it brings back (added in v1, additively).
  */
 import { z } from "zod";
 
@@ -56,6 +58,10 @@ export const RunEventSchema = z.discriminatedUnion("type", [
     /** Someone who joined this computer (Share) started it: their member id and name. Absent: the host. */
     by: z.string().optional(),
     byName: z.string().optional(),
+    /** The conversation it continues (Hermes' `X-Hermes-Session-Key`): one per agent's chat until "New chat". */
+    conversation: z.string().optional(),
+    /** McBot started it to bring back the work this agent handed out, once those tasks finished. */
+    report: z.object({ tasks: z.array(z.string()) }).optional(),
   }),
   z.object({
     ...base,
@@ -82,6 +88,14 @@ export const RunEventSchema = z.discriminatedUnion("type", [
     toolNodeId: z.string().nullable(),
   }),
   z.object({ ...base, type: z.literal("run.log"), stream: z.enum(["stderr", "stdout"]), line: z.string() }),
+  z.object({
+    ...base,
+    type: z.literal("run.handoff"),
+    /** The task it made on Hermes' board, and who it went to (a profile; null = nobody yet). */
+    taskId: z.string(),
+    title: z.string(),
+    assignee: z.string().nullable(),
+  }),
   z.object({
     ...base,
     type: z.literal("run.approval"),
@@ -171,6 +185,12 @@ export interface RunSummary {
   /** Who started it, when it wasn't the host (Share): member id and name. */
   by?: string;
   byName?: string;
+  /** The conversation it continues; a change between two runs is a "New chat". */
+  conversation?: string;
+  /** A report-back run: the tasks whose results it brings back. */
+  report?: { tasks: string[] };
+  /** Tasks it handed teammates, in order (absent: none). */
+  handoffs?: { taskId: string; title: string; assignee: string | null }[];
 }
 
 export function summarizeRun(events: readonly RunEvent[]): RunSummary | null {
@@ -201,6 +221,8 @@ export function summarizeRun(events: readonly RunEvent[]): RunSummary | null {
     s.by = start.by;
     s.byName = start.byName;
   }
+  if (start.conversation) s.conversation = start.conversation;
+  if (start.report) s.report = start.report;
   for (const e of events) {
     switch (e.type) {
       case "run.session":
@@ -237,6 +259,10 @@ export function summarizeRun(events: readonly RunEvent[]): RunSummary | null {
         break;
       case "run.question.settled":
         if (s.question?.promptId === e.promptId) s.question = null;
+        break;
+      case "run.handoff":
+        s.handoffs ??= [];
+        if (!s.handoffs.some((h) => h.taskId === e.taskId)) s.handoffs.push({ taskId: e.taskId, title: e.title, assignee: e.assignee });
         break;
       case "run.cost":
         s.reportedUsd = e.reportedUsd;

@@ -20,6 +20,8 @@ export interface FlowNodeData extends Record<string, unknown> {
   compiled: "fresh" | "stale" | "none";
   active: boolean;
   errored: boolean;
+  /** A task handed to this agent that it is working on now (Hermes runs it; lib/teamWork.ts). */
+  task?: { title: string; step: string } | null;
 }
 
 export type FlowNode = Node<FlowNodeData>;
@@ -46,13 +48,16 @@ function status(run: RunSummary | null, compiled: FlowNodeData["compiled"]): { d
 
 export const AgentNodeView = memo(function AgentNodeView({ data }: NodeProps<FlowNode>) {
   const a = data.node.data as AgentData;
-  const s = status(data.run, data.compiled);
+  // Working on a task someone handed it, outside a run of its own here: it shows as working too.
+  const onTask = data.task && data.run?.status !== "running" ? data.task : null;
+  const s = onTask ? { dot: "run", text: `${onTask.step} · ${onTask.title}`, cost: "" } : status(data.run, data.compiled);
+  const working = data.run?.status === "running" || !!onTask;
   return (
-    <div className={`node node-agent${data.hasError ? " has-error" : ""}${data.run?.status === "running" ? " running" : ""}`}>
+    <div className={`node node-agent${data.hasError ? " has-error" : ""}${working ? " running" : ""}`}>
       <Peer peer={data.peer} />
       <Handle type="target" position={Position.Left} id="in" />
       <div className="head">
-        <AgentFace seed={a.name} size={44} status={data.run?.status} />
+        <AgentFace seed={a.name} size={44} status={working ? "running" : data.run?.status} />
         <div className="grow">
           <div className="name ellipsis">{a.displayName || a.name}</div>
           <div className="meta" style={{ marginTop: 5 }}>
@@ -60,7 +65,7 @@ export const AgentNodeView = memo(function AgentNodeView({ data }: NodeProps<Flo
           </div>
         </div>
       </div>
-      <div className="foot">
+      <div className="foot" data-tip={onTask ? onTask.title : undefined}>
         <span className={`dot ${s.dot}`} />
         <span className="grow ellipsis">{s.text}</span>
         {s.cost && <span className="num">{s.cost}</span>}
@@ -132,6 +137,8 @@ export const MediaNodeView = memo(function MediaNodeView({ data }: NodeProps<Flo
 
 export const ChannelNodeView = memo(function ChannelNodeView({ data }: NodeProps<FlowNode>) {
   const c = data.node.data as ChannelData;
+  // Undefined for a platform Hermes stopped shipping: a board loads loosely and must still draw.
+  const platform = CHANNEL_PLATFORMS[c.platform] as (typeof CHANNEL_PLATFORMS)[keyof typeof CHANNEL_PLATFORMS] | undefined;
   const n = c.allowedUsers.length;
   return (
     <div className={`node node-compact${data.hasError ? " has-error" : ""}`}>
@@ -139,8 +146,8 @@ export const ChannelNodeView = memo(function ChannelNodeView({ data }: NodeProps
       <Handle type="target" position={Position.Left} id="in" />
       <LogoTile logo={nodeLogo(data.node)} kind="channel"><Send size={15} /></LogoTile>
       <div className="grow">
-        <div className="label ellipsis">{c.label || CHANNEL_PLATFORMS[c.platform].label}</div>
-        <div className="sub ellipsis">{CHANNEL_PLATFORMS[c.platform].allowedUsersEnv ? (n ? `${n} allowed` : "nobody allowed yet") : CHANNEL_PLATFORMS[c.platform].label}</div>
+        <div className="label ellipsis">{c.label || platform?.label || c.platform}</div>
+        <div className="sub ellipsis">{!platform ? "not in Hermes any more" : platform.allowedUsersEnv ? (n ? `${n} allowed` : "nobody allowed yet") : platform.label}</div>
       </div>
     </div>
   );
