@@ -1,6 +1,6 @@
 --- a/hermes/plugins/platforms/telegram/adapter.py
 +++ b/hermes/plugins/platforms/telegram/adapter.py
-@@ -2745,7 +2745,13 @@
+@@ -2760,7 +2760,13 @@
      async def _build_ptb_requests(self) -> tuple:
          """Build the (general, getUpdates) HTTPXRequest pair: fallback-IP transport, explicit proxy, or
          direct DNS; the getUpdates request is instrumented for polling-progress tracking."""

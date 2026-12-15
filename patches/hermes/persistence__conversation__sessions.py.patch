@@ -1,6 +1,6 @@
 --- a/hermes/persistence/conversation/sessions.py
 +++ b/hermes/persistence/conversation/sessions.py
-@@ -128,7 +128,7 @@
+@@ -129,7 +129,7 @@
  )
  
  #: Sources every human session picker leaves out (workers, tool integrations, one-shot runs).
