@@ -1,6 +1,6 @@
 --- a/hermes/persistence/authority/coordination.py
 +++ b/hermes/persistence/authority/coordination.py
-@@ -93,7 +93,7 @@
+@@ -96,7 +96,7 @@
  #: How far back ``list_finished_delegations`` reads.
  DELEGATION_FAILURE_WINDOW_SECONDS = 24 * 3600.0
  #: Session sources whose workers may dispatch delegations.
