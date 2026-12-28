@@ -1,7 +1,7 @@
 {
   "upstream": "https://github.com/NousResearch/hermes-agent.git",
-  "commit": "a6d60eda2aa6d0bf59189a79647ca8e35600a141",
-  "date": "2026-12-01T20:20:31-08:00",
+  "commit": "d8778557d325ba4ad5c7da02ec9717c7e7b72e66",
+  "date": "2026-12-27T17:27:24-08:00",
   "exclude": [
     "tests/",
     "tests-js/",
